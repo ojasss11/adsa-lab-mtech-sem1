@@ -16,6 +16,7 @@ import sys
 from pathlib import Path
 import tkinter as tk
 
+# Add Practical-2 directory to sys.path so bst and threaded_bst import cleanly from any cwd.
 HERE = Path(__file__).resolve().parent
 if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
@@ -23,6 +24,7 @@ if str(HERE) not in sys.path:
 from bst import BSTVisualizerApp
 from threaded_bst import TBSTVisualizerApp
 
+# Dark slate palette shared across the launcher cards and primary action button.
 BG = "#0b1220"
 CARD = "#1e293b"
 CARD_BORDER = "#334155"
@@ -33,6 +35,7 @@ MUTED = "#94a3b8"
 
 class Practical2Launcher:
     def __init__(self, root: tk.Tk) -> None:
+        # Configure a fixed-size launcher window and track the selected visualizer / open child window.
         self.root = root
         self.root.title("Practical 2 – BST & Threaded Trees")
         self.root.geometry("560x420")
@@ -43,6 +46,7 @@ class Practical2Launcher:
         self._build()
 
     def _build(self) -> None:
+        # Header title and subtitle explaining that visualizers come from their standalone modules.
         tk.Label(
             self.root,
             text="Practical 2 – BST & Threaded Trees",
@@ -61,6 +65,7 @@ class Practical2Launcher:
             justify=tk.CENTER,
         ).pack(pady=(0, 16))
 
+        # Render each tree variant as a bordered card containing a radio selector and feature hint.
         options = [
             ("Binary Search Tree", "Insert · Delete · Search · Inorder / Preorder / Postorder", "bst"),
             ("Right Single-Threaded BST", "Insert · Threaded inorder · Display · Exit", "tbst"),
@@ -86,6 +91,7 @@ class Practical2Launcher:
                 anchor="w", padx=36, pady=(0, 10)
             )
 
+        # Launch button and bottom usage hint.
         tk.Button(
             self.root,
             text="Open demo",
@@ -109,10 +115,12 @@ class Practical2Launcher:
         ).pack(pady=(4, 12))
 
     def open_selected(self) -> None:
+        # Enforce a single open demo window at a time; focus it if it already exists.
         if self._child is not None and self._child.winfo_exists():
             self._child.lift()
             return
 
+        # Spawn the chosen visualizer inside a Toplevel window and hide the launcher meanwhile.
         child = tk.Toplevel(self.root)
         self._child = child
         key = self._choice.get()
@@ -121,6 +129,7 @@ class Practical2Launcher:
         else:
             TBSTVisualizerApp(child)
 
+        # Restore the launcher window once the child Toplevel itself is closed/destroyed.
         def _on_destroy(event: tk.Event) -> None:  # type: ignore[type-arg]
             if event.widget is child:
                 self._child = None
@@ -132,6 +141,7 @@ class Practical2Launcher:
 
 
 def main() -> None:
+    # Create the root Tk instance, mount the launcher, and enter the GUI event loop.
     root = tk.Tk()
     Practical2Launcher(root)
     root.mainloop()

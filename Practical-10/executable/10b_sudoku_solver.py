@@ -28,6 +28,7 @@ def validate_board(board: Board) -> None:
     for r in range(9):
         for c in range(9):
             val = board[r][c]
+            # Exclude bool explicitly because bool is a subclass of int in Python
             if not isinstance(val, int) or isinstance(val, bool) or not (0 <= val <= 9):
                 raise ValueError(f"Invalid cell value {val!r} at ({r}, {c}); expected 0..9")
 
@@ -43,6 +44,7 @@ def is_board_consistent(board: Board) -> bool:
             val = board[r][c]
             if val == 0:
                 continue
+            # Map (r, c) to 3x3 box index 0..8
             b = (r // 3) * 3 + (c // 3)
             if val in rows[r] or val in cols[c] or val in boxes[b]:
                 return False
@@ -74,6 +76,7 @@ def is_valid_solution(board: Board) -> bool:
 
 def solve_sudoku(board: Board) -> bool:
     """Solves board in-place; returns False if inconsistent or unsolvable."""
+    # Reject boards with conflicting initial clues before starting backtracking
     if not is_board_consistent(board):
         return False
 
@@ -82,6 +85,7 @@ def solve_sudoku(board: Board) -> bool:
     boxes = [set() for _ in range(9)]
     empties: List[Tuple[int, int]] = []
 
+    # Pre-populate constraint sets with fixed clues and collect empty cell coordinates
     for r in range(9):
         for c in range(9):
             val = board[r][c]
@@ -93,18 +97,22 @@ def solve_sudoku(board: Board) -> bool:
                 boxes[(r // 3) * 3 + (c // 3)].add(val)
 
     def backtrack(idx: int) -> bool:
+        # Base case: all empty cells assigned validly
         if idx == len(empties):
             return True
         r, c = empties[idx]
         b = (r // 3) * 3 + (c // 3)
         for num in range(1, 10):
+            # O(1) constraint check across row, column, and 3x3 box
             if num not in rows[r] and num not in cols[c] and num not in boxes[b]:
+                # Place candidate digit and update constraint sets
                 board[r][c] = num
                 rows[r].add(num)
                 cols[c].add(num)
                 boxes[b].add(num)
                 if backtrack(idx + 1):
                     return True
+                # Undo digit and constraint sets on dead end (backtrack)
                 board[r][c] = 0
                 rows[r].remove(num)
                 cols[c].remove(num)

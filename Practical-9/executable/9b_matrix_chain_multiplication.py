@@ -21,8 +21,10 @@ from typing import List, Optional, Sequence, Tuple
 
 
 def _build_parenthesization(split: List[List[int]], i: int, j: int) -> str:
+    # Base case: single matrix needs no parentheses
     if i == j:
         return f"A{i + 1}"
+    # Recursively parenthesize left [i..k] and right [k+1..j] subchains around optimal split k
     k = split[i][j]
     left = _build_parenthesization(split, i, k)
     right = _build_parenthesization(split, k + 1, j)
@@ -36,20 +38,24 @@ def matrix_chain_order(
     if any(d <= 0 for d in p):
         raise ValueError("All matrix dimensions must be positive integers")
 
+    # n matrices exist for n + 1 dimension entries; <= 1 matrix needs 0 multiplications
     n = len(p) - 1
     if n <= 0:
         return 0, "", []
     if n == 1:
         return 0, "A1", [[0]]
 
+    # dp[i][j] = min scalar multiplications for A_{i+1}..A_{j+1}; split[i][j] = argmin k
     dp: List[List[int]] = [[0] * n for _ in range(n)]
     split: List[List[int]] = [[0] * n for _ in range(n)]
 
+    # Interval DP: iterate by subchain length so shorter subproblems are solved first
     for length in range(2, n + 1):
         for i in range(n - length + 1):
             j = i + length - 1
             best_cost = math.inf
             best_k = i
+            # Try every split k between i and j-1; outer product costs p[i]*p[k+1]*p[j+1]
             for k in range(i, j):
                 cost = dp[i][k] + dp[k + 1][j] + p[i] * p[k + 1] * p[j + 1]
                 if cost < best_cost:
@@ -90,6 +96,7 @@ def _eval_parens_cost(expr: str, p: Sequence[int]) -> int:
     """Evaluates scalar multiplication cost directly from a parenthesized string."""
     idx = 0
 
+    # Recursive-descent parser over expr returning (cost, rows, cols)
     def parse() -> Tuple[int, int, int]:
         nonlocal idx
         if expr[idx] == "A":

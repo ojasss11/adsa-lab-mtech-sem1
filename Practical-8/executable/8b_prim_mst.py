@@ -28,11 +28,13 @@ def prim(
     if not graph:
         return [], 0
 
+    # Pick the first vertex as root if none is specified; validate explicit start
     if start is None:
         start = next(iter(graph))
     elif start not in graph:
         raise KeyError(f"Start vertex {start!r} not found in graph")
 
+    # Min-heap holds (weight, tie_breaker, vertex, parent); tie_breaker avoids comparing vertices
     visited = set()
     tie = 0
     min_heap: List[Tuple[float, int, Any, Optional[Any]]] = [(0, tie, start, None)]
@@ -41,19 +43,23 @@ def prim(
 
     while min_heap:
         weight, _, vertex, parent = heapq.heappop(min_heap)
+        # Lazy deletion: ignore stale heap entries for already-visited vertices
         if vertex in visited:
             continue
 
+        # Add vertex to the MST cut and record the tree edge from its parent
         visited.add(vertex)
         total_cost += weight
         if parent is not None:
             mst.append((parent, vertex, weight))
 
+        # Push edges crossing the cut into unvisited neighbors
         for neighbor, edge_weight in graph[vertex]:
             if neighbor not in visited:
                 tie += 1
                 heapq.heappush(min_heap, (edge_weight, tie, neighbor, vertex))
 
+    # Unreachable vertices mean the graph is disconnected
     if len(visited) != len(graph):
         raise ValueError("Graph is disconnected; MST does not exist")
 
@@ -79,6 +85,7 @@ def _kruskal_reference_cost(graph: Dict[Any, List[Tuple[Any, float]]]) -> float:
             x = parent[x]
         return x
 
+    # Flatten adjacency lists and sort ascending for Kruskal cross-verification
     edges: List[Tuple[float, Any, Any]] = []
     for u, nbrs in graph.items():
         for v, w in nbrs:

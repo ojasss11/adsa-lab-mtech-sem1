@@ -34,6 +34,7 @@ class LinkedQueue:
     """Unbounded FIFO queue backed by a singly linked list with front/rear pointers."""
 
     def __init__(self) -> None:
+        # Track both _front (head) and _rear (tail) so enqueue and dequeue run in O(1)
         self._front: Optional[_Node] = None
         self._rear: Optional[_Node] = None
         self._size = 0
@@ -45,6 +46,7 @@ class LinkedQueue:
         return self._size
 
     def enqueue(self, item: Any) -> None:
+        # Empty queue initializes both pointers; otherwise append after _rear in O(1)
         node = _Node(item)
         if self.is_empty():
             self._front = self._rear = node
@@ -54,17 +56,21 @@ class LinkedQueue:
         self._size += 1
 
     def dequeue(self) -> Any:
+        # Raise QueueUnderflowError when _front is None
         if self.is_empty():
             raise QueueUnderflowError("cannot dequeue: queue is empty")
+        # Detach front node and reset _rear to None if the queue just became empty
         node = self._front
         self._front = node.next
         if self._front is None:
             self._rear = None
+        # Clear outgoing link on detached node and decrement element count
         node.next = None
         self._size -= 1
         return node.data
 
     def peek(self) -> Any:
+        # Guard against peeking an empty linked queue
         if self.is_empty():
             raise QueueUnderflowError("cannot peek: queue is empty")
         return self._front.data
@@ -74,6 +80,7 @@ class LinkedQueue:
 
     def __iter__(self) -> Iterator[Any]:
         """Yields items from front to rear."""
+        # Walk singly linked nodes from _front to _rear
         node = self._front
         while node is not None:
             yield node.data
@@ -92,6 +99,7 @@ def demo() -> None:
     print("  PRACTICAL 1(d): QUEUE USING LINKED LIST")
     print("=" * 55)
 
+    # Walkthrough: enqueue, dequeue, underflow, and reuse after emptying
     queue = LinkedQueue()
     print(f"{'initial':<13}: {queue} | empty={queue.is_empty()}")
 
@@ -114,12 +122,14 @@ def demo() -> None:
     except QueueUnderflowError as err:
         print(f"{'dequeue()':<13}: UNDERFLOW -> {err}")
 
+    # Verify _front and _rear recover properly when enqueuing into an emptied queue
     queue.enqueue(99)
     print(f"{'enqueue(99)':<13}: {queue}  (reuse after becoming empty)")
 
 
 def self_check() -> None:
     """Assert-based regression checks."""
+    # Verify FIFO order over 1000 items and _rear reset to None once emptied
     q = LinkedQueue()
     for v in range(1, 1001):
         q.enqueue(v)
@@ -163,6 +173,7 @@ def menu() -> None:
     """Interactive linked-queue menu; invalid input never raises."""
     options = ["Enqueue", "Dequeue", "Peek", "Display", "Quick Demo", "Exit"]
     queue = LinkedQueue()
+    # Interactive menu loop catching queue underflow and EOF/Ctrl+C
     try:
         while True:
             print("\n------ LINKED LIST QUEUE MENU ------")
@@ -197,6 +208,7 @@ def menu() -> None:
 
 
 def main() -> None:
+    # Dispatch --demo mode or run self-check followed by interactive menu
     parser = argparse.ArgumentParser(description="Practical 1(d): Queue using a Linked List")
     parser.add_argument("--demo", action="store_true",
                         help="run demo() and self_check() without any input")

@@ -42,16 +42,20 @@ class Graph:
             self.adj[v] = []
 
     def add_edge(self, u: Any, v: Any) -> None:
+        # Ensure both endpoint vertices exist in the adjacency map
         self.add_vertex(u)
         self.add_vertex(v)
         self.adj[u].append(v)
+        # Mirror edge for undirected graphs, avoiding duplicate self-loop entries
         if not self.directed and u != v:
             self.adj[v].append(u)
 
     # ---------------- traversals ----------------
     def _dfs_util(self, vertex: Any, visited: Set[Any], order: List[Any]) -> None:
+        # Mark current vertex visited on entry to prevent cycles/re-visits
         visited.add(vertex)
         order.append(vertex)
+        # Recursively dive into each unvisited neighbour before backtracking
         for neighbour in self.adj[vertex]:
             if neighbour not in visited:
                 self._dfs_util(neighbour, visited, order)
@@ -74,8 +78,10 @@ class Graph:
 
         visited: Set[Any] = set()
         components: List[List[Any]] = []
+        # Visit chosen start vertex first (if given), then remaining vertices
         seeds = [start] + [v for v in self.adj if v != start] if start is not None else list(self.adj)
         for v in seeds:
+            # Each unvisited seed starts a new connected component traversal
             if v not in visited:
                 comp: List[Any] = []
                 self._dfs_util(v, visited, comp)
@@ -191,6 +197,7 @@ class _EndOfInput(Exception):
 
 
 def _ask(prompt: str) -> str:
+    # Convert EOF/Ctrl+C into _EndOfInput for clean menu exit
     try:
         return input(prompt).strip()
     except (EOFError, KeyboardInterrupt):
@@ -275,6 +282,7 @@ def menu() -> None:
 
 
 def main() -> None:
+    # Parse --demo flag to support non-interactive execution
     parser = argparse.ArgumentParser(description="Practical 6(a): DFS Graph Traversal")
     parser.add_argument(
         "--demo",

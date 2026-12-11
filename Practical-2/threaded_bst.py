@@ -193,6 +193,7 @@ class RightThreadedBST:
                     break
                 current = current.right
 
+        # Tree was non-empty so the descent loop above always assigns a valid parent.
         assert parent is not None  # tree was non-empty, so parent exists
         new_node = ThreadedNode(key)
 
@@ -273,6 +274,7 @@ class RightThreadedBST:
         if self._root is None:
             return steps
 
+        # Walk leftmost-first and classify each step's outgoing link for the GUI animator.
         current: Optional[ThreadedNode] = self._leftmost(self._root)
         while current is not None:
             if current.is_right_thread:
@@ -315,6 +317,7 @@ class RightThreadedBST:
             "",
         ]
 
+        # Format one line per node, explicitly labeling right pointers as THREAD vs CHILD.
         def describe(node: ThreadedNode) -> None:
             left_txt = "None" if node.left is None else str(node.left.key)
             if node.is_right_thread:
@@ -346,6 +349,7 @@ class RightThreadedBST:
 
     def search(self, key: int) -> bool:
         """Return True if ``key`` is in the tree (iterative; respects threads)."""
+        # Stop immediately when right is a thread because no real right subtree exists.
         current = self._root
         while current is not None:
             if key == current.key:
@@ -363,6 +367,7 @@ class RightThreadedBST:
         return self._height(self._root)
 
     def _height(self, node: Optional[ThreadedNode]) -> int:
+        # Compute height over real child edges only (ignore right links flagged as threads).
         if node is None:
             return -1
         left_h = self._height(node.left)
@@ -373,6 +378,7 @@ class RightThreadedBST:
         """(parent, child) pairs for REAL left/right children only."""
         pairs: List[Tuple[int, int]] = []
 
+        # Traverse real children only so threads are not treated as structural child edges.
         def walk(node: Optional[ThreadedNode]) -> None:
             if node is None:
                 return
@@ -390,6 +396,7 @@ class RightThreadedBST:
         """(from_key, successor_key) pairs for right THREADS only."""
         threads: List[Tuple[int, int]] = []
 
+        # Collect every non-null right pointer flagged as an inorder thread.
         def walk(node: Optional[ThreadedNode]) -> None:
             if node is None:
                 return
@@ -496,6 +503,7 @@ class TBSTVisualizerApp:
     # ------------------------------------------------------------------
 
     def _build_styles(self) -> None:
+        # Configure clam theme and flat button color mappings for the 4 menu actions.
         style = ttk.Style()
         try:
             style.theme_use("clam")
@@ -532,6 +540,7 @@ class TBSTVisualizerApp:
             )
 
     def _build_header(self) -> None:
+        # Top header banner summarizing solid child edges vs dashed right threads.
         header = ttk.Frame(self.window, style="Panel.TFrame", padding=(20, 14, 20, 4))
         header.pack(fill=tk.X)
         ttk.Label(header, text="Right Single-Threaded BST Visualizer", style="Title.TLabel").pack(anchor=tk.W)
@@ -568,6 +577,7 @@ class TBSTVisualizerApp:
         ttk.Label(panel, textvariable=self.stats_var, style="Stats.TLabel").pack(side=tk.RIGHT)
 
     def _build_canvas(self) -> None:
+        # Expanding canvas surface that renders nodes, solid child edges, and dashed thread arrows.
         frame = ttk.Frame(self.window, style="Panel.TFrame", padding=(20, 4, 20, 4))
         frame.pack(fill=tk.BOTH, expand=True)
         self.canvas = tk.Canvas(frame, background=self.CANVAS_BG, highlightthickness=0, bd=0)
@@ -649,6 +659,7 @@ class TBSTVisualizerApp:
         self.key_entry.focus_set()
 
     def _write_display(self, text: str) -> None:
+        # Temporarily unlock ScrolledText to replace its content, then restore read-only state.
         self.display_box.configure(state=tk.NORMAL)
         self.display_box.delete("1.0", tk.END)
         self.display_box.insert(tk.END, text)
@@ -667,6 +678,7 @@ class TBSTVisualizerApp:
         if key is None:
             return
 
+        # Snapshot existing node positions before recomputing the updated tree layout.
         old_pos = {k: (float(v["x"]), float(v["y"])) for k, v in self._nodes.items()}
 
         inserted = self.tree.insert(key)
@@ -763,6 +775,7 @@ class TBSTVisualizerApp:
         visited: List[int],
     ) -> None:
         """Visit one node per step; if the link out is a thread, flash it red."""
+        # Base case: all inorder steps visited; restore styles and unlock UI controls.
         if index >= len(steps):
             arrow = " → ".join(map(str, visited))
             self._set_status(f"Inorder complete: {arrow}")
@@ -804,6 +817,7 @@ class TBSTVisualizerApp:
         self.canvas.itemconfigure(eid, width=4, dash=(8, 3))
         self.canvas.tag_raise("thread")
 
+        # Clear highlight/width after THREAD_FLASH_MS so only the active transition stands out.
         def restore() -> None:
             if (frm, to) in self._threads:
                 self.canvas.itemconfigure(self._threads[(frm, to)], width=2, dash=(6, 4))
@@ -819,6 +833,7 @@ class TBSTVisualizerApp:
         layout: Dict[int, Tuple[float, float]] = {}
         if self.tree.is_empty():
             return layout
+        # Anchor root near top-center and halve horizontal spread at each tree level.
         width = max(self.canvas.winfo_width(), 1)
         root = self.tree.root
         assert root is not None
@@ -907,6 +922,7 @@ class TBSTVisualizerApp:
             self._empty_text_id = None
 
     def _create_node_visual(self, key: int, x: float, y: float, radius: float) -> None:
+        # Build layered ovals (shadow, base, mid, shine) + centered key label on the canvas.
         r = max(radius, 0.01)
         shadow = self.canvas.create_oval(
             x - r + 2, y - r + 3, x + r + 2, y + r + 3,
@@ -1020,6 +1036,7 @@ class TBSTVisualizerApp:
 
         r = float(self.NODE_RADIUS)
 
+        # Draw solid grey lines for real parent-child links.
         for parent, child in needed_edges:
             if parent not in self._nodes or child not in self._nodes:
                 continue
@@ -1037,6 +1054,7 @@ class TBSTVisualizerApp:
                 )
                 self._edges[(parent, child)] = eid
 
+        # Draw red dashed arrows for right threads pointing to inorder successors.
         for frm, to in needed_threads:
             if frm not in self._nodes or to not in self._nodes:
                 continue
@@ -1128,6 +1146,7 @@ class TBSTVisualizerApp:
 
         started = [None]
 
+        # Interpolate node coordinates and radii over FRAME_MS ticks without blocking mainloop().
         def frame() -> None:
             now = self.window.tk.call("clock", "milliseconds")
             if started[0] is None:

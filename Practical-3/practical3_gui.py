@@ -17,12 +17,14 @@ from pathlib import Path
 import tkinter as tk
 from tkinter import ttk
 
+# Ensure Practical-3/ is on sys.path so gui_app can be imported from any working directory.
 HERE = Path(__file__).resolve().parent
 if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 
 from gui_app import TreeVisualizerApp
 
+# Dark slate colour palette used by the launcher dialog.
 BG = "#0b1220"
 CARD = "#1e293b"
 CARD_BORDER = "#334155"
@@ -33,6 +35,7 @@ MUTED = "#94a3b8"
 
 class Practical3Launcher:
     def __init__(self, root: tk.Tk) -> None:
+        # Configure fixed-size launcher window and track active child window to prevent duplicates.
         self.root = root
         self.root.title("Practical 3 – Self-Balancing Trees")
         self.root.geometry("560x420")
@@ -43,6 +46,7 @@ class Practical3Launcher:
         self._build()
 
     def _build(self) -> None:
+        # Header title and subtitle explaining reuse of gui_app.py.
         tk.Label(
             self.root,
             text="Practical 3 – Self-Balancing Trees",
@@ -51,6 +55,7 @@ class Practical3Launcher:
             fg=TEXT,
         ).pack(pady=(22, 4))
 
+        # Header title and subtitle explaining reuse of gui_app.py.
         tk.Label(
             self.root,
             text="Select AVL or Red-Black, then Open demo.\n"
@@ -61,6 +66,7 @@ class Practical3Launcher:
             justify=tk.CENTER,
         ).pack(pady=(0, 16))
 
+        # Mode selection cards for AVL Tree vs Red-Black Tree.
         options = [
             ("AVL Tree", "Height balance · LL / RR / LR / RL rotations", "AVL"),
             ("Red-Black Tree", "Colour balance · recolour + rotate (5 RB properties)", "RBT"),
@@ -82,10 +88,12 @@ class Practical3Launcher:
                 highlightthickness=0,
                 cursor="hand2",
             ).pack(anchor="w", padx=14, pady=(8, 0))
+            # Subtitle hint inside the option card.
             tk.Label(card, text=hint, font=("Segoe UI", 9), bg=CARD, fg=MUTED).pack(
                 anchor="w", padx=36, pady=(0, 10)
             )
 
+        # Primary action button that opens the chosen visualizer mode.
         tk.Button(
             self.root,
             text="Open demo",
@@ -100,6 +108,7 @@ class Practical3Launcher:
             cursor="hand2",
         ).pack(pady=(18, 8))
 
+        # Footer command-line hint.
         tk.Label(
             self.root,
             text="Only this file needs to be run  ·  python practical3_gui.py",
@@ -109,10 +118,12 @@ class Practical3Launcher:
         ).pack(pady=(4, 12))
 
     def open_selected(self) -> None:
+        # If a visualizer window is already open, bring it to focus instead of spawning another.
         if self._child is not None and self._child.winfo_exists():
             self._child.lift()
             return
 
+        # Create a Toplevel window and apply a native ttk theme where available.
         child = tk.Toplevel(self.root)
         self._child = child
         try:
@@ -124,8 +135,10 @@ class Practical3Launcher:
         except tk.TclError:
             pass
 
+        # Mount the shared TreeVisualizerApp inside the child Toplevel with the chosen mode.
         TreeVisualizerApp(child, initial_mode=self._choice.get())
 
+        # Restore the launcher window once the visualizer child window is closed.
         def _on_destroy(event: tk.Event) -> None:  # type: ignore[type-arg]
             if event.widget is child:
                 self._child = None

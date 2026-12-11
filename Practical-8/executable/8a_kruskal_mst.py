@@ -27,10 +27,12 @@ class DisjointSet:
     """Union-Find with path compression and union by rank."""
 
     def __init__(self, items: Iterable[Any]) -> None:
+        # Initialize each vertex as its own singleton root with rank 0
         self.parent: Dict[Any, Any] = {x: x for x in items}
         self.rank: Dict[Any, int] = {x: 0 for x in self.parent}
 
     def find(self, x: Any) -> Any:
+        # Path compression: point visited nodes directly to the root
         if self.parent[x] != x:
             self.parent[x] = self.find(self.parent[x])
         return self.parent[x]
@@ -38,8 +40,10 @@ class DisjointSet:
     def union(self, x: Any, y: Any) -> bool:
         rx = self.find(x)
         ry = self.find(y)
+        # Same root means adding (x, y) would create a cycle
         if rx == ry:
             return False
+        # Union by rank: attach shallower tree under deeper root
         if self.rank[rx] < self.rank[ry]:
             self.parent[rx] = ry
         elif self.rank[rx] > self.rank[ry]:
@@ -55,6 +59,7 @@ def kruskal(
     edges: Sequence[Tuple[Any, Any, float]],
 ) -> Tuple[List[Tuple[Any, Any, float]], float]:
     """Computes MST edges and total weight; raises ValueError if disconnected."""
+    # Support either vertex count n (0..n-1) or an explicit iterable of vertex labels
     if isinstance(vertices, int):
         if vertices < 0:
             raise ValueError("Number of vertices cannot be negative")
@@ -68,15 +73,18 @@ def kruskal(
     if n == 0:
         return [], 0
 
+    # Reject edges with endpoints outside the declared vertex set
     for u, v, _ in edges:
         if u not in valid_set or v not in valid_set:
             raise ValueError(f"Edge ({u}, {v}) references unknown vertex")
 
+    # Sort edges in non-decreasing weight order for Kruskal's greedy pass
     dsu = DisjointSet(vertex_list)
     sorted_edges = sorted(edges, key=lambda e: e[2])
 
     mst: List[Tuple[Any, Any, float]] = []
     total_cost: float = 0
+    # Add lightest edges that merge distinct components; stop early at n - 1 edges
     for u, v, weight in sorted_edges:
         if dsu.union(u, v):
             mst.append((u, v, weight))
@@ -84,6 +92,7 @@ def kruskal(
             if len(mst) == n - 1:
                 break
 
+    # Fewer than n - 1 edges implies the graph has multiple connected components
     if len(mst) != n - 1:
         raise ValueError("Graph is disconnected; MST does not exist")
 
@@ -111,8 +120,10 @@ def _prim_reference_cost(vertices: int, edges: Sequence[Tuple[int, int, float]])
     visited = set()
     heap: List[Tuple[float, int]] = [(0, 0)]
     cost: float = 0
+    # Greedily expand the MST cut using the cheapest frontier edge
     while heap:
         w, u = heapq.heappop(heap)
+        # Skip stale heap entries for vertices already in the MST
         if u in visited:
             continue
         visited.add(u)

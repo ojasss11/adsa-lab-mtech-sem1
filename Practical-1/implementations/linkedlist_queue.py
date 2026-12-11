@@ -16,6 +16,7 @@ class Node:
     """One node in the singly linked list (holds data + link to next)."""
 
     def __init__(self, data):
+        # Store node payload and initialize forward link to None
         self.data = data
         self.next = None
 
@@ -25,6 +26,7 @@ class Queue:
 
     def __init__(self):
         """Create an empty queue (front and rear are None)."""
+        # Empty queue invariant: front is None, rear is None, and count is 0
         self.front = None
         self.rear = None
         self.count = 0
@@ -42,6 +44,7 @@ class Queue:
         Insert an element at the rear of the queue.
         New node becomes the new rear.
         """
+        # Allocate node; empty queue sets both pointers, else link after rear in O(1)
         new_node = Node(value)
         if self.is_empty():
             self.front = new_node
@@ -59,13 +62,16 @@ class Queue:
         Remove and return the front element.
         Returns None on underflow (empty queue).
         """
+        # Guard against underflow when dequeuing from an empty queue
         if self.is_empty():
             print("\nUnderflow! Queue is empty. Cannot dequeue.")
             return None
 
+        # Advance front pointer to the next node and decrement size
         value = self.front.data
         self.front = self.front.next
         self.count -= 1
+        # Keep rear consistent by clearing it when the final node is removed
         if self.front is None:
             self.rear = None  # last element removed
 
@@ -78,6 +84,7 @@ class Queue:
         Return the front element without removing it.
         Returns None if the queue is empty.
         """
+        # Guard against peeking an empty queue
         if self.is_empty():
             print("\nUnderflow! Queue is empty. Nothing to peek.")
             return None
@@ -98,6 +105,7 @@ class Queue:
         print("        QUEUE USING SINGLY LINKED LIST")
         print("=" * 50)
 
+        # Handle empty-queue rendering before traversing linked nodes
         if self.is_empty():
             print("  Front")
             print("    ↓")
@@ -110,6 +118,7 @@ class Queue:
             print("=" * 50)
             return
 
+        # Traverse linked nodes from front to None to build FIFO chain display
         parts = []
         current = self.front
         while current is not None:
@@ -117,6 +126,7 @@ class Queue:
             current = current.next
         parts.append("None")
 
+        # Align Front and Rear labels above the single-node or multi-node chain
         if self.count == 1:
             print("  Front / Rear")
             print("       ↓")
@@ -155,6 +165,7 @@ def main():
     print("\nQueue created (grows dynamically — no fixed capacity).")
     print("FIFO: First In, First Out | Front = head, Rear = tail")
 
+    # Instantiate unbounded linked-list queue and run CLI menu loop
     queue = Queue()
 
     while True:
@@ -162,6 +173,7 @@ def main():
         choice = input("Enter your choice (1-7): ").strip()
 
         if choice == "1":
+            # Validate non-empty input and store integers as int when possible
             value = input("Enter value to enqueue: ").strip()
             if value == "":
                 print("Empty value not allowed. Try again.")

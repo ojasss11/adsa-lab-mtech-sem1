@@ -18,6 +18,7 @@ class Stack:
         capacity: maximum number of elements the stack can hold
         """
         self.capacity = capacity
+        # Pre-allocate fixed-size array; top = -1 denotes an empty stack
         self.arr = [None] * capacity  # fixed-size array
         self.top = -1                 # -1 means the stack is empty
 
@@ -27,6 +28,7 @@ class Stack:
 
     def is_full(self):
         """Return True if the stack has reached its capacity."""
+        # Full when top points to the final valid array slot (capacity - 1)
         return self.top == self.capacity - 1
 
     def size(self):
@@ -38,10 +40,12 @@ class Stack:
         Insert an element at the top of the stack.
         Returns True on success, False on overflow.
         """
+        # Guard against Stack Overflow before advancing top
         if self.is_full():
             print("\n Overflow! Stack is full. Cannot push", value)
             return False
 
+        # Increment top first so it points to the newly occupied slot
         self.top += 1
         self.arr[self.top] = value
         print(f"\n Successfully pushed: {value}")
@@ -53,10 +57,12 @@ class Stack:
         Remove and return the top element.
         Returns None on underflow.
         """
+        # Guard against Stack Underflow when stack is empty
         if self.is_empty():
             print("\n Underflow! Stack is empty. Cannot pop.")
             return None
 
+        # Read top element, clear slot, and decrement top pointer
         value = self.arr[self.top]
         self.arr[self.top] = None  # clear the slot (optional, for clarity)
         self.top -= 1
@@ -69,6 +75,7 @@ class Stack:
         Return the top element without removing it.
         Returns None if the stack is empty.
         """
+        # Guard against peeking an empty stack
         if self.is_empty():
             print("\n Stack is empty. Nothing to peek.")
             return None
@@ -85,6 +92,7 @@ class Stack:
         print("           STACK (Top -> Bottom)")
         print("=" * 40)
 
+        # Short-circuit display when stack has no elements
         if self.is_empty():
             print("  (empty)")
             print("-" * 40)
@@ -107,6 +115,7 @@ class Stack:
 
 def get_capacity():
     """Ask the user for a valid positive stack capacity."""
+    # Loop until user enters a positive integer capacity
     while True:
         try:
             capacity = int(input("Enter stack capacity (positive integer): "))
@@ -138,10 +147,12 @@ def main():
     print("   STACK USING ARRAY - PYTHON")
     print("=" * 40)
 
+    # Initialize fixed-capacity array stack and start CLI menu loop
     capacity = get_capacity()
     stack = Stack(capacity)
     print(f"\nStack created with capacity = {capacity}")
 
+    # Interactive CLI dispatch loop for stack operations
     while True:
         show_menu()
         choice = input("Enter your choice (1-6): ").strip()

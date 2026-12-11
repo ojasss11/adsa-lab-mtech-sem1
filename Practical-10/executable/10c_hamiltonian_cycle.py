@@ -33,26 +33,31 @@ def hamiltonian_cycle(graph: Sequence[Sequence[int]], start: int = 0) -> Optiona
     """Returns a Hamiltonian cycle [start, ..., start], or None if none exists."""
     validate_matrix(graph)
     n = len(graph)
+    # A simple cycle covering all vertices requires at least 3 vertices
     if n < 3:
         return None
     if not (0 <= start < n):
         raise ValueError(f"Start vertex {start} out of range 0..{n - 1}")
 
+    # Anchor the cycle at start; track visited vertices in `used` for O(1) checks
     path: List[int] = [-1] * n
     path[0] = start
     used = {start}
 
     def backtrack(pos: int) -> bool:
+        # Base case: all n vertices placed; check edge closing back to start
         if pos == n:
             return graph[path[pos - 1]][start] != 0
 
         prev = path[pos - 1]
         for vertex in range(n):
+            # Prune vertices already in path or lacking an edge from prev
             if vertex not in used and graph[prev][vertex] != 0:
                 path[pos] = vertex
                 used.add(vertex)
                 if backtrack(pos + 1):
                     return True
+                # Undo vertex choice on dead end (backtrack)
                 used.remove(vertex)
                 path[pos] = -1
         return False
@@ -71,6 +76,7 @@ def is_valid_hamiltonian_cycle(
     n = len(graph)
     if cycle is None or n < 3 or len(cycle) != n + 1:
         return False
+    # Verify cycle closure, permutation of 0..n-1, and existence of every edge
     if cycle[0] != cycle[-1]:
         return False
     core = cycle[:-1]
@@ -84,6 +90,7 @@ def from_edges(num_vertices: int, edges: Sequence[Tuple[int, int]]) -> Matrix:
     if num_vertices < 0:
         raise ValueError("Number of vertices cannot be negative")
     mat: Matrix = [[0] * num_vertices for _ in range(num_vertices)]
+    # Mark both (u, v) and (v, u) for an undirected adjacency matrix
     for u, v in edges:
         if not (0 <= u < num_vertices and 0 <= v < num_vertices):
             raise ValueError(f"Edge ({u}, {v}) out of range 0..{num_vertices - 1}")

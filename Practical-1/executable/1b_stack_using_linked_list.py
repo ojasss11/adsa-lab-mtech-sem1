@@ -22,6 +22,7 @@ class StackUnderflowError(Exception):
 
 
 class _Node:
+    # __slots__ omits per-instance __dict__ to reduce node memory overhead
     __slots__ = ("data", "next")
 
     def __init__(self, data: Any, next_node: Optional["_Node"] = None) -> None:
@@ -33,6 +34,7 @@ class LinkedStack:
     """Unbounded LIFO stack backed by a singly linked list (head = top)."""
 
     def __init__(self) -> None:
+        # Head pointer _top tracks the most recently pushed node (None when empty)
         self._top: Optional[_Node] = None
         self._size = 0
 
@@ -43,12 +45,15 @@ class LinkedStack:
         return self._size
 
     def push(self, item: Any) -> None:
+        # Prepend new node in O(1) by linking it to the current head (_top)
         self._top = _Node(item, self._top)
         self._size += 1
 
     def pop(self) -> Any:
+        # Raise StackUnderflowError when _top is None
         if self.is_empty():
             raise StackUnderflowError("cannot pop: stack is empty")
+        # Unlink head node and clear its next reference to aid garbage collection
         node = self._top
         self._top = node.next
         node.next = None
@@ -56,6 +61,7 @@ class LinkedStack:
         return node.data
 
     def peek(self) -> Any:
+        # Guard against peeking an empty stack
         if self.is_empty():
             raise StackUnderflowError("cannot peek: stack is empty")
         return self._top.data
@@ -65,6 +71,7 @@ class LinkedStack:
 
     def __iter__(self) -> Iterator[Any]:
         """Yields items from top to bottom."""
+        # Walk singly linked nodes from _top down to None
         node = self._top
         while node is not None:
             yield node.data
@@ -81,6 +88,7 @@ def demo() -> None:
     print("  PRACTICAL 1(b): STACK USING LINKED LIST")
     print("=" * 55)
 
+    # Walkthrough: push dynamically, drain via pop, and trigger underflow
     stack = LinkedStack()
     print(f"{'initial':<12}: {stack} | empty={stack.is_empty()}")
 
@@ -108,6 +116,7 @@ def demo() -> None:
 
 def self_check() -> None:
     """Assert-based regression checks."""
+    # Stress-test 1000 pushes and verify exact reverse LIFO pop sequence
     s = LinkedStack()
     for v in range(1, 1001):
         s.push(v)
@@ -150,6 +159,7 @@ def menu() -> None:
     """Interactive linked-stack menu; invalid input never raises."""
     options = ["Push", "Pop", "Peek", "Display", "Quick Demo", "Exit"]
     stack = LinkedStack()
+    # Interactive menu loop catching underflow errors and EOF/Ctrl+C
     try:
         while True:
             print("\n------ LINKED LIST STACK MENU ------")
@@ -184,6 +194,7 @@ def menu() -> None:
 
 
 def main() -> None:
+    # Dispatch --demo mode or run self-check followed by interactive menu
     parser = argparse.ArgumentParser(description="Practical 1(b): Stack using a Linked List")
     parser.add_argument("--demo", action="store_true",
                         help="run demo() and self_check() without any input")

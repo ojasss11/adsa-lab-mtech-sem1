@@ -34,8 +34,10 @@ def rabin_karp_details(
     """Returns (positions, pattern_hash, spurious_hits)."""
     n = len(text)
     m = len(pattern)
+    # Empty pattern matches at every boundary (0..n)
     if m == 0:
         return list(range(n + 1)), 0, 0
+    # Pattern cannot match if longer than text, though we still return its hash
     if m > n:
         p_hash = 0
         for ch in pattern:
@@ -44,8 +46,10 @@ def rabin_karp_details(
 
     p_hash = 0
     t_hash = 0
+    # Precompute h = d^(m-1) mod q for removing the leading character's weight
     h = pow(d, m - 1, q)
 
+    # Initial polynomial hashes for pattern and first text window via Horner's rule
     for i in range(m):
         p_hash = (d * p_hash + ord(pattern[i])) % q
         t_hash = (d * t_hash + ord(text[i])) % q
@@ -53,13 +57,17 @@ def rabin_karp_details(
     positions: List[int] = []
     spurious_hits = 0
 
+    # Slide window across all n - m + 1 alignments
     for i in range(n - m + 1):
+        # Matching hashes are necessary but not sufficient (modulo collisions)
         if p_hash == t_hash:
+            # Exact slice check separates true matches from spurious hash collisions
             if text[i : i + m] == pattern:
                 positions.append(i)
             else:
                 spurious_hits += 1
 
+        # Roll hash in O(1): drop leading char text[i]*h, shift by d, add text[i+m]
         if i < n - m:
             t_hash = (d * (t_hash - ord(text[i]) * h) + ord(text[i + m])) % q
 
@@ -82,6 +90,7 @@ def highlight_matches(text: str, pattern: str, positions: List[int]) -> List[str
 
 
 def _reference_search(text: str, pattern: str) -> List[int]:
+    # Ground-truth helper using Python str.startswith for fuzz validation
     if not pattern:
         return list(range(len(text) + 1))
     return [
@@ -159,6 +168,7 @@ class _EndOfInput(Exception):
 
 
 def _ask(prompt: str, strip: bool = True) -> str:
+    # Convert EOF/Ctrl+C into _EndOfInput for clean menu exit
     try:
         value = input(prompt)
         return value.strip() if strip else value
@@ -202,6 +212,7 @@ def menu() -> None:
 
 
 def main() -> None:
+    # Parse --demo flag to support non-interactive execution
     parser = argparse.ArgumentParser(
         description="Practical 7(b): Rabin-Karp String Matching"
     )

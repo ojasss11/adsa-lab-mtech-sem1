@@ -71,6 +71,7 @@ class RedBlackTree:
         self.NIL.right = self.NIL
         self.NIL.parent = self.NIL
 
+        # Start with an empty tree pointing at NIL and zeroed metric counters.
         self.root: RBNode = self.NIL
         self.rotation_count: int = 0
         self.recolor_count: int = 0
@@ -85,6 +86,7 @@ class RedBlackTree:
 
     def _recolor(self, node: RBNode, color: str) -> None:
         """Assign *color* to *node* and count the change when it differs."""
+        # Only count actual colour transitions so redundant assignments stay free.
         if node.color != color:
             node.color = color
             self.recolor_count += 1
@@ -117,6 +119,7 @@ class RedBlackTree:
 
         Increments ``rotation_count`` by one.
         """
+        # Promote y = x.right into x's position; x becomes y.left.
         y: RBNode = self._child(x, "right")
         assert not self._is_nil(y), "left rotation requires a non-NIL right child"
 
@@ -140,6 +143,7 @@ class RedBlackTree:
         y.left = x
         x.parent = y
 
+        # Track cumulative single rotations for viva / GUI metrics.
         self.rotation_count += 1
 
     def _rotate_right(self, y: RBNode) -> None:
@@ -155,6 +159,7 @@ class RedBlackTree:
 
         Increments ``rotation_count`` by one.
         """
+        # Promote x = y.left into y's position; y becomes x.right.
         x: RBNode = self._child(y, "left")
         assert not self._is_nil(x), "right rotation requires a non-NIL left child"
 
@@ -178,6 +183,7 @@ class RedBlackTree:
         x.right = y
         y.parent = x
 
+        # Track cumulative single rotations for viva / GUI metrics.
         self.rotation_count += 1
 
     # ------------------------------------------------------------------
@@ -190,6 +196,7 @@ class RedBlackTree:
         The new node is coloured RED and then repaired by
         :meth:`_fix_insert` so that all five Red-Black properties hold.
         """
+        # Iterative BST descent tracking parent; return immediately on duplicate keys.
         parent: RBNode = self.NIL
         current: RBNode = self.root
 
@@ -203,6 +210,7 @@ class RedBlackTree:
                 # Duplicate key - suppress.
                 return
 
+        # New nodes enter as RED with NIL leaves so black-height (Property 5) stays intact.
         node = RBNode(
             key=key,
             color=RED,
@@ -211,6 +219,7 @@ class RedBlackTree:
             parent=parent,
         )
 
+        # Splice the new RED leaf under its parent (or make it root if tree was empty).
         if self._is_nil(parent):
             self.root = node
         elif key < parent.key:
@@ -218,6 +227,7 @@ class RedBlackTree:
         else:
             parent.right = node
 
+        # Repair any consecutive-RED violation (Property 4) up to the root.
         self._fix_insert(node)
 
     def _fix_insert(self, node: RBNode) -> None:
@@ -242,6 +252,7 @@ class RedBlackTree:
         * **Case 3** - Uncle is BLACK and *node* forms a line: rotate
           the grandparent and swap parent / grandparent colours.
         """
+        # Loop while parent is RED (Property 4 violation: RED child under RED parent).
         while not self._is_nil(node.parent) and self._parent_of(node).color == RED:
             parent: RBNode = self._parent_of(node)
             grandparent: RBNode = self._parent_of(parent)
@@ -249,6 +260,7 @@ class RedBlackTree:
                 "RED parent of a non-root node must have a grandparent"
             )
 
+            # Left branch: parent is grandparent's left child, so uncle is right child.
             if parent is grandparent.left:
                 uncle: RBNode = self._child(grandparent, "right")
 
@@ -319,6 +331,7 @@ class RedBlackTree:
 
     def _black_height(self, node: RBNode) -> int:
         """Recursively compute black-height with a Property-5 assertion."""
+        # Post-order verification: NIL contributes 0; both subtrees must match in black-height.
         if self._is_nil(node):
             return 0
 
@@ -330,6 +343,7 @@ class RedBlackTree:
             f"left black-height={left_bh}, right black-height={right_bh}"
         )
 
+        # Count this node toward black-height only if it is BLACK (Property 5).
         contribution: int = 1 if node.color == BLACK else 0
         return left_bh + contribution
 
@@ -349,6 +363,7 @@ class RedBlackTree:
         result: List[Tuple[int, str]],
     ) -> None:
         """Accumulate an in-order walk of non-NIL nodes into *result*."""
+        # Base case: skip shared NIL sentinel leaves.
         if self._is_nil(node):
             return
         self._inorder(self._child(node, "left"), result)
@@ -383,9 +398,9 @@ class RedBlackTree:
         lines: List[str],
     ) -> None:
         """Recursively build ASCII lines for the sideways tree display."""
+        # Base case: NIL leaves are not rendered.
         if self._is_nil(node):
             return
-
         # Right child first (appears above the current node).
         right: RBNode = self._child(node, "right")
         if not self._is_nil(right):
@@ -415,6 +430,7 @@ class RedBlackTree:
 if __name__ == "__main__":
     TEST_SEQUENCE: List[int] = [10, 20, 30, 40, 50, 25]
 
+    # Insert canonical sequence and verify rotation/recolor counts and black-height.
     tree = RedBlackTree()
     for value in TEST_SEQUENCE:
         tree.insert(value)

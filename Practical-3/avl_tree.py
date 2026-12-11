@@ -29,6 +29,7 @@ class AVLNode:
         right: Optional[AVLNode] = None,
         height: int = 1,
     ) -> None:
+        # Leaf nodes start with height 1; None represents height 0.
         self.key: int = key
         self.left: Optional[AVLNode] = left
         self.right: Optional[AVLNode] = right
@@ -55,6 +56,7 @@ class AVLTree:
 
     def _height(self, node: Optional[AVLNode]) -> int:
         """Return the height of *node*, treating ``None`` as height 0."""
+        # Empty child contributes 0 so leaf height evaluates to 1.
         if node is None:
             return 0
         return node.height
@@ -65,12 +67,14 @@ class AVLTree:
         A positive value indicates a left-heavy subtree; a negative value
         indicates a right-heavy subtree.  Returns 0 for ``None``.
         """
+        # Positive bf = left-heavy; negative bf = right-heavy; valid range is {-1, 0, 1}.
         if node is None:
             return 0
         return self._height(node.left) - self._height(node.right)
 
     def _update_height(self, node: AVLNode) -> None:
         """Recalculate and store the height of *node* from its children."""
+        # Height is 1 + max height of left and right subtrees.
         node.height = 1 + max(self._height(node.left), self._height(node.right))
 
     # ------------------------------------------------------------------
@@ -91,6 +95,7 @@ class AVLTree:
         Heights of *z* and *y* are updated; ``rotation_count`` is incremented.
         """
         assert z.right is not None, "left rotation requires a right child"
+        # Capture right child (new subtree root) and its left subtree (relocated).
         y: AVLNode = z.right
         t2: Optional[AVLNode] = y.left
 
@@ -102,6 +107,7 @@ class AVLTree:
         self._update_height(z)
         self._update_height(y)
 
+        # Count this single left rotation and return the new subtree root y.
         self.rotation_count += 1
         return y
 
@@ -119,6 +125,7 @@ class AVLTree:
         Heights of *z* and *y* are updated; ``rotation_count`` is incremented.
         """
         assert z.left is not None, "right rotation requires a left child"
+        # Capture left child (new subtree root) and its right subtree (relocated).
         y: AVLNode = z.left
         t2: Optional[AVLNode] = y.right
 
@@ -130,6 +137,7 @@ class AVLTree:
         self._update_height(z)
         self._update_height(y)
 
+        # Count this single right rotation and return the new subtree root y.
         self.rotation_count += 1
         return y
 
@@ -143,6 +151,7 @@ class AVLTree:
         After the BST placement the tree is rebalanced so that every node's
         balance factor remains in ``{-1, 0, 1}``.
         """
+        # Delegate to recursive helper and update tree root after rebalancing.
         self.root = self._insert(self.root, key)
 
     def _insert(self, node: Optional[AVLNode], key: int) -> AVLNode:
@@ -160,6 +169,7 @@ class AVLTree:
         if node is None:
             return AVLNode(key)
 
+        # Descend left or right according to BST ordering.
         if key < node.key:
             node.left = self._insert(node.left, key)
         elif key > node.key:
@@ -194,6 +204,7 @@ class AVLTree:
                 node.right = self._rotate_right(node.right)
                 return self._rotate_left(node)
 
+        # Node is balanced (|bf| <= 1); no rotation required.
         return node
 
     # ------------------------------------------------------------------
@@ -208,6 +219,7 @@ class AVLTree:
 
     def _inorder(self, node: Optional[AVLNode], result: List[int]) -> None:
         """Accumulate an in-order traversal into *result*."""
+        # Standard Left -> Root -> Right traversal yields sorted ascending keys.
         if node is None:
             return
         self._inorder(node.left, result)
@@ -221,6 +233,7 @@ class AVLTree:
         The right subtree is drawn above the root and the left subtree below,
         producing a sideways tree that is easy to read in a terminal.
         """
+        # Accumulate formatted tree lines sideways, then print in one block.
         if self.root is None:
             print("(empty tree)")
             return
@@ -261,6 +274,7 @@ class AVLTree:
                 lines,
             )
 
+        # Choose ASCII branch connector matching root / left / right position.
         bf: int = self._balance_factor(node)
         if is_root:
             connector = ""
@@ -293,6 +307,7 @@ class AVLTree:
 if __name__ == "__main__":
     TEST_SEQUENCE: List[int] = [10, 20, 30, 40, 50, 25]
 
+    # Insert canonical sequence [10, 20, 30, 40, 50, 25] to exercise RR, LR, RL rotations.
     tree = AVLTree()
     for value in TEST_SEQUENCE:
         tree.insert(value)
@@ -303,6 +318,7 @@ if __name__ == "__main__":
     print(f"Insertion sequence : {TEST_SEQUENCE}")
     print(f"Total rotations    : {tree.rotation_count}")
 
+    # Display summary metrics and sideways tree structure.
     if tree.root is not None:
         print(f"Root data          : {tree.root.key}")
         print(f"Tree height        : {tree._height(tree.root)}")

@@ -22,8 +22,10 @@ from typing import List, Tuple
 def lcs_with_table(x: str, y: str) -> Tuple[str, int, List[List[int]]]:
     """Returns (lcs_string, lcs_length, dp_table)."""
     m, n = len(x), len(y)
+    # dp[i][j] = LCS length of prefixes x[:i] and y[:j] (row 0 / col 0 stay 0)
     dp: List[List[int]] = [[0] * (n + 1) for _ in range(m + 1)]
 
+    # Bottom-up transition: match extends diagonal + 1; mismatch takes best neighbor
     for i in range(1, m + 1):
         for j in range(1, n + 1):
             if x[i - 1] == y[j - 1]:
@@ -35,6 +37,7 @@ def lcs_with_table(x: str, y: str) -> Tuple[str, int, List[List[int]]]:
     i, j = m, n
     chars: List[str] = []
     while i > 0 and j > 0:
+        # Matching characters come from a diagonal step; mismatches move toward larger prefix
         if x[i - 1] == y[j - 1]:
             chars.append(x[i - 1])
             i -= 1
@@ -69,11 +72,13 @@ def format_dp_table(x: str, y: str, dp: List[List[int]]) -> List[str]:
 
 
 def _is_subsequence(sub: str, target: str) -> bool:
+    # Single-pass iterator verifies characters of sub appear in order inside target
     it = iter(target)
     return all(ch in it for ch in sub)
 
 
 def _brute_force_lcs_len(x: str, y: str, i: int = 0, j: int = 0) -> int:
+    # Exhaustive recursive oracle used in self_check
     if i == len(x) or j == len(y):
         return 0
     if x[i] == y[j]:

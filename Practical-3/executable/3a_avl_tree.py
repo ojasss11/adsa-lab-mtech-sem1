@@ -23,6 +23,7 @@ from typing import Any, List, Optional
 
 
 class AVLNode:
+    # __slots__ omits __dict__ to reduce per-node memory overhead; leaf height starts at 1.
     __slots__ = ("key", "left", "right", "height")
 
     def __init__(self, key: Any) -> None:
@@ -36,6 +37,7 @@ class AVLTree:
     """Height-balanced BST with unique keys: |bf(v)| <= 1 at every node."""
 
     def __init__(self) -> None:
+        # Track tree root, cached node count, cumulative rotations, and last-op log.
         self.root: Optional[AVLNode] = None
         self._size: int = 0
         self.rotation_count: int = 0
@@ -49,6 +51,7 @@ class AVLTree:
         return self.root is None
 
     def search(self, key: Any) -> bool:
+        # Standard iterative BST search: O(log n) worst-case due to AVL height bound.
         node = self.root
         while node is not None:
             if key == node.key:
@@ -64,6 +67,7 @@ class AVLTree:
     def maximum(self) -> Any:
         if self.root is None:
             raise ValueError("maximum() of empty tree")
+        # Maximum key lies at the rightmost node of the BST.
         node = self.root
         while node.right is not None:
             node = node.right
@@ -82,6 +86,7 @@ class AVLTree:
     # ---------------- updates ----------------
     def insert(self, key: Any) -> bool:
         """Inserts key and rebalances; returns False if it is a duplicate."""
+        # Reset per-operation event log and track via mutable flag whether a new key was added.
         self.last_events = []
         inserted = [False]
         self.root = self._insert(self.root, key, inserted)
@@ -91,6 +96,7 @@ class AVLTree:
 
     def delete(self, key: Any) -> bool:
         """Deletes key and rebalances; returns False if it is not present."""
+        # Reset per-operation event log and decrement size only when key was present.
         self.last_events = []
         deleted = [False]
         self.root = self._delete(self.root, key, deleted)
@@ -142,6 +148,7 @@ class AVLTree:
 
     def _rotate_right(self, y: AVLNode) -> AVLNode:
         """Single right rotation (LL repair)."""
+        # Promote left child x as new root; relocate x.right (t2) as y.left.
         x = y.left
         assert x is not None
         t2 = x.right
@@ -149,6 +156,7 @@ class AVLTree:
         x.right = y
         y.left = t2
 
+        # Recompute heights bottom-up (child y first, then new parent x).
         self._update_height(y)
         self._update_height(x)
         self.rotation_count += 1
@@ -156,6 +164,7 @@ class AVLTree:
 
     def _rotate_left(self, x: AVLNode) -> AVLNode:
         """Single left rotation (RR repair)."""
+        # Promote right child y as new root; relocate y.left (t2) as x.right.
         y = x.right
         assert y is not None
         t2 = y.left
@@ -163,6 +172,7 @@ class AVLTree:
         y.left = x
         x.right = t2
 
+        # Recompute heights bottom-up (child x first, then new parent y).
         self._update_height(x)
         self._update_height(y)
         self.rotation_count += 1
@@ -170,47 +180,59 @@ class AVLTree:
 
     def _rebalance(self, node: AVLNode) -> AVLNode:
         """Updates height and restores |bf| <= 1 via LL, LR, RR, or RL rotations."""
+        # Recompute ancestor height before computing balance factor bf = h(left) - h(right).
         self._update_height(node)
         bf = self.balance_factor(node)
 
+        # Left-heavy subtree (bf > 1): distinguish LL (bf(left) >= 0) vs LR (bf(left) < 0).
         if bf > 1:
             assert node.left is not None
+            # LL case: single right rotation at node.
             if self.balance_factor(node.left) >= 0:
                 self.last_events.append(f"LL Rotation (right at {node.key})")
                 return self._rotate_right(node)
+            # LR case: left-rotate left child first, then right-rotate node.
             self.last_events.append(
                 f"LR Rotation (left at {node.left.key}, right at {node.key})"
             )
             node.left = self._rotate_left(node.left)
             return self._rotate_right(node)
 
+        # Right-heavy subtree (bf < -1): distinguish RR (bf(right) <= 0) vs RL (bf(right) > 0).
         if bf < -1:
             assert node.right is not None
+            # RR case: single left rotation at node.
             if self.balance_factor(node.right) <= 0:
                 self.last_events.append(f"RR Rotation (left at {node.key})")
                 return self._rotate_left(node)
+            # RL case: right-rotate right child first, then left-rotate node.
             self.last_events.append(
                 f"RL Rotation (right at {node.right.key}, left at {node.key})"
             )
             node.right = self._rotate_right(node.right)
             return self._rotate_left(node)
 
+        # Subtree satisfies |bf| <= 1; no rotation needed.
         return node
 
     # ---------------- recursive helpers ----------------
     def _insert(self, node: Optional[AVLNode], key: Any, inserted: list) -> AVLNode:
+        # Base case: empty slot found -> allocate new leaf node.
         if node is None:
             inserted[0] = True
             return AVLNode(key)
+        # Recurse left/right; ignore duplicate keys without triggering rebalance.
         if key < node.key:
             node.left = self._insert(node.left, key, inserted)
         elif key > node.key:
             node.right = self._insert(node.right, key, inserted)
         else:
             return node
+        # Rebalance on the way back up the recursion stack.
         return self._rebalance(node)
 
     def _delete(self, node: Optional[AVLNode], key: Any, deleted: list) -> Optional[AVLNode]:
+        # Key not found in subtree.
         if node is None:
             return None
         if key < node.key:
@@ -219,13 +241,16 @@ class AVLTree:
             node.right = self._delete(node.right, key, deleted)
         else:
             deleted[0] = True
+            # Case 1 / 2: 0 or 1 child -> splice non-None child directly.
             if node.left is None:
                 return node.right
             if node.right is None:
                 return node.left
+            # Case 3: 2 children -> replace with inorder successor and delete successor from right subtree.
             successor = self._min_node(node.right)
             node.key = successor.key
             node.right = self._delete(node.right, successor.key, [False])
+        # Rebalance every ancestor along the deletion path.
         return self._rebalance(node)
 
     @staticmethod
@@ -313,12 +338,14 @@ def demo() -> None:
 
 def _verify_avl(tree: AVLTree) -> None:
     """Verifies BST order, stored heights, size, and |bf| <= 1 at every node."""
+    # Verify inorder keys are strictly sorted and tree size matches unique count.
     keys = tree.inorder()
     assert keys == sorted(keys)
     assert len(keys) == len(set(keys)) == len(tree)
 
     visited = 0
 
+    # Recursive post-order check of stored heights, |bf| <= 1, and BST ordering.
     def check(node: Optional[AVLNode]) -> int:
         nonlocal visited
         if node is None:
@@ -525,6 +552,7 @@ def menu() -> None:
 
 
 def main() -> None:
+    # Parse CLI flag: --demo runs non-interactive walkthrough + self_check; default starts menu.
     parser = argparse.ArgumentParser(description="Practical 3(a): AVL Tree")
     parser.add_argument(
         "--demo",

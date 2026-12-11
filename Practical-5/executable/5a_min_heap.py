@@ -26,6 +26,7 @@ class MinHeap:
     """Array-based binary Min-Heap: heap[parent] <= heap[child]."""
 
     def __init__(self) -> None:
+        # Level-order complete binary tree stored 0-indexed in a flat list
         self.heap: List[Any] = []
 
     # ---------------- queries ----------------
@@ -46,6 +47,7 @@ class MinHeap:
     # ---------------- updates ----------------
     def insert(self, value: Any) -> None:
         """Inserts value and restores the min-heap property via sift-up."""
+        # Place new element at the next leaf slot, then bubble it up
         self.heap.append(value)
         self._heapify_up(len(self.heap) - 1)
 
@@ -54,6 +56,7 @@ class MinHeap:
         if not self.heap:
             return None
         minimum = self.heap[0]
+        # Move the last leaf to the root and sift it down to restore heap order
         last = self.heap.pop()
         if self.heap:
             self.heap[0] = last
@@ -64,6 +67,7 @@ class MinHeap:
 
     # ---------------- internal helpers ----------------
     def _heapify_up(self, index: int) -> None:
+        # Swap with parent while current key violates min-heap order (child < parent)
         while index > 0:
             parent = (index - 1) // 2
             if self.heap[index] < self.heap[parent]:
@@ -74,6 +78,7 @@ class MinHeap:
 
     def _heapify_down(self, index: int) -> None:
         n = len(self.heap)
+        # Repeatedly swap with the smaller child until node <= both children
         while True:
             smallest = index
             left = 2 * index + 1
@@ -96,6 +101,7 @@ class MinHeap:
         def walk(idx: int, depth: int) -> None:
             if idx >= len(self.heap):
                 return
+            # Reverse inorder (right, root, left) prints tree sideways
             walk(2 * idx + 2, depth + 1)
             lines.append("    " * depth + str(self.heap[idx]))
             walk(2 * idx + 1, depth + 1)
@@ -123,6 +129,7 @@ def build(values) -> MinHeap:
 def _verify_min_heap(h: MinHeap) -> None:
     """Asserts parent <= child for every node in the heap array."""
     n = len(h.heap)
+    # Check min-heap invariant against both children for every internal node
     for i in range(n):
         left = 2 * i + 1
         right = 2 * i + 2
@@ -151,12 +158,14 @@ def demo() -> None:
 
 def self_check() -> None:
     """Assert-based tests for empty heap, duplicates, ordering, and randomized fuzz."""
+    # Empty heap edge cases
     empty = MinHeap()
     assert empty.is_empty() and len(empty) == 0
     assert empty.get_min() is None and empty.extract_min() is None
     assert empty.search(10) is False
     _verify_min_heap(empty)
 
+    # Canonical build, search, and sorted extraction
     sample = build([20, 10, 30, 5, 40, 15])
     _verify_min_heap(sample)
     assert sample.get_min() == 5 and len(sample) == 6
@@ -238,6 +247,7 @@ def menu() -> None:
     ]
     h = MinHeap()
     try:
+        # Dispatch interactive operations until Exit or EOF/Ctrl+C
         while True:
             print("\n------ MIN-HEAP MENU ------")
             for number, label in enumerate(options, start=1):
@@ -272,6 +282,7 @@ def menu() -> None:
 
 
 def main() -> None:
+    # Parse CLI flag so --demo runs non-interactively
     parser = argparse.ArgumentParser(description="Practical 5(a): Binary Min-Heap")
     parser.add_argument(
         "--demo",

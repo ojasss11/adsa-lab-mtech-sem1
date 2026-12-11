@@ -22,6 +22,7 @@ from typing import Any, List, Optional
 
 
 class BinomialNode:
+    # Left-child, right-sibling representation for Binomial Trees B_k
     __slots__ = ("key", "degree", "parent", "child", "sibling")
 
     def __init__(self, key: Any) -> None:
@@ -50,6 +51,7 @@ class BinomialHeap:
         """Returns the smallest key across all root trees, or None if empty."""
         if self.head is None:
             return None
+        # Scan the O(log n) root list since roots are ordered by degree, not key
         minimum = self.head
         current = self.head.sibling
         while current is not None:
@@ -64,6 +66,7 @@ class BinomialHeap:
             while node is not None:
                 if node.key == key:
                     return True
+                # Prune subtree when node.key > key because children are >= parent (min-heap)
                 if node.key < key and node.child is not None and scan(node.child):
                     return True
                 node = node.sibling
@@ -74,6 +77,7 @@ class BinomialHeap:
     # ---------------- structural & update operations ----------------
     def link(self, y: BinomialNode, z: BinomialNode) -> None:
         """Links tree rooted at y as the leftmost child of tree rooted at z."""
+        # Attach y at the front of z's child list so children stay in decreasing degree order
         y.parent = z
         y.sibling = z.child
         z.child = y
@@ -86,6 +90,7 @@ class BinomialHeap:
         h1 = self.head
         h2 = other.head
 
+        # Two-pointer merge of both root lists ordered by non-decreasing degree
         while h1 is not None and h2 is not None:
             if h1.degree <= h2.degree:
                 node = h1
@@ -102,6 +107,7 @@ class BinomialHeap:
                 tail.sibling = node
                 tail = node
 
+        # Append whichever root list still has remaining trees
         remaining = h1 if h1 is not None else h2
         if tail is not None:
             tail.sibling = remaining
@@ -112,6 +118,7 @@ class BinomialHeap:
     def union(self, other: "BinomialHeap") -> "BinomialHeap":
         """Merges self and other into a valid BinomialHeap (consumes both)."""
         result = BinomialHeap()
+        # Step 1: Merge root lists in non-decreasing degree order (transfers ownership)
         result.head = self.merge_root_lists(other)
         result._size = self._size + other._size
         self.head = None
@@ -122,20 +129,24 @@ class BinomialHeap:
         if result.head is None:
             return result
 
+        # Step 2: Consolidate equal-degree adjacent roots (analogous to binary addition)
         prev: Optional[BinomialNode] = None
         curr = result.head
         next_node = curr.sibling
 
         while next_node is not None:
+            # Case 1 & 2: Degrees differ, or three consecutive roots share degree -> advance
             if (
                 curr.degree != next_node.degree
                 or (next_node.sibling is not None and next_node.sibling.degree == curr.degree)
             ):
                 prev = curr
                 curr = next_node
+            # Case 3: curr has smaller key -> make next_node a child of curr
             elif curr.key <= next_node.key:
                 curr.sibling = next_node.sibling
                 result.link(next_node, curr)
+            # Case 4: next_node has smaller key -> make curr a child of next_node
             else:
                 if prev is None:
                     result.head = next_node
@@ -149,6 +160,7 @@ class BinomialHeap:
 
     def insert(self, key: Any) -> None:
         """Inserts key by uniting with a single-node BinomialHeap."""
+        # Wrap key in a B_0 tree and union into self
         new_heap = BinomialHeap()
         new_heap.head = BinomialNode(key)
         new_heap._size = 1
@@ -161,6 +173,7 @@ class BinomialHeap:
         if self.head is None:
             return None
 
+        # Locate minimum root and its predecessor in the root list
         min_prev: Optional[BinomialNode] = None
         min_node = self.head
         prev: Optional[BinomialNode] = None
@@ -172,6 +185,7 @@ class BinomialHeap:
             prev = curr
             curr = curr.sibling
 
+        # Unlink min_node from the root list
         if min_prev is None:
             self.head = min_node.sibling
         else:
@@ -187,6 +201,7 @@ class BinomialHeap:
             rev_head = child
             child = nxt
 
+        # Re-insert promoted children (2^k - 1 nodes) via union
         child_heap = BinomialHeap()
         child_heap.head = rev_head
         child_heap._size = (1 << min_node.degree) - 1
@@ -239,11 +254,13 @@ def _verify_binomial_heap(heap: BinomialHeap) -> int:
         count = 1
         children: List[BinomialNode] = []
         c = node.child
+        # Collect children and verify min-heap ordering against parent
         while c is not None:
             children.append(c)
             assert c.key >= node.key, f"Heap violation: parent {node.key} > child {c.key}"
             c = c.sibling
         assert len(children) == node.degree
+        # In a B_k tree, children must have degrees k-1, k-2, ..., 0 and total 2^k nodes
         for idx, ch in enumerate(children):
             assert ch.degree == node.degree - 1 - idx
             count += check_tree(ch, node)
@@ -253,6 +270,7 @@ def _verify_binomial_heap(heap: BinomialHeap) -> int:
     total = 0
     prev_deg = -1
     root = heap.head
+    # Root list must have strictly increasing degrees
     while root is not None:
         assert root.degree > prev_deg, f"Root degrees not strictly increasing: {prev_deg}, {root.degree}"
         prev_deg = root.degree
@@ -281,12 +299,14 @@ def demo() -> None:
 
 def self_check() -> None:
     """Assert-based invariant checks across empty, canonical, union, and fuzz workloads."""
+    # Empty heap edge cases
     empty = BinomialHeap()
     assert empty.is_empty() and len(empty) == 0
     assert empty.get_min() is None and empty.extract_min() is None
     assert empty.search(5) is False
     assert _verify_binomial_heap(empty) == 0
 
+    # Canonical build, search, and full drain
     sample = build([20, 10, 30, 5, 40, 15])
     assert _verify_binomial_heap(sample) == 6
     assert sample.get_min() == 5
@@ -369,6 +389,7 @@ def menu() -> None:
     ]
     h = BinomialHeap()
     try:
+        # Dispatch interactive operations until Exit or EOF/Ctrl+C
         while True:
             print("\n------ BINOMIAL HEAP MENU ------")
             for number, label in enumerate(options, start=1):
@@ -403,6 +424,7 @@ def menu() -> None:
 
 
 def main() -> None:
+    # Parse CLI flag so --demo runs non-interactively
     parser = argparse.ArgumentParser(description="Practical 5(c): Binomial Heap")
     parser.add_argument(
         "--demo",

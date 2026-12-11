@@ -24,6 +24,7 @@ from typing import Any, List, Optional
 
 
 class FibonacciNode:
+    # Circular doubly-linked sibling pointers (left/right) plus parent/child/mark fields
     __slots__ = ("key", "degree", "parent", "child", "left", "right", "mark")
 
     def __init__(self, key: Any) -> None:
@@ -61,6 +62,7 @@ class FibonacciHeap:
         return self._search(self.min, key)
 
     def _search(self, start: FibonacciNode, key: Any) -> bool:
+        # Traverse circular sibling ring once, recursing only into subtrees with root < key
         current = start
         while True:
             if current.key == key:
@@ -76,6 +78,7 @@ class FibonacciHeap:
     def insert(self, key: Any) -> FibonacciNode:
         """Inserts key into the root list in O(1) time."""
         node = FibonacciNode(key)
+        # Lazy insert: splice into root ring and update min pointer without consolidating
         if self.min is None:
             self.min = node
         else:
@@ -103,6 +106,7 @@ class FibonacciHeap:
             result.min = self.min if self.min.key <= other.min.key else other.min
             result.n = self.n + other.n
 
+        # Invalidate consumed input heaps so callers cannot mutate shared nodes
         self.min = None
         self.n = 0
         other.min = None
@@ -131,6 +135,7 @@ class FibonacciHeap:
         z.right.left = z.left
         self.n -= 1
 
+        # Update heap.min or consolidate remaining roots when heap is non-empty
         if z is z.right:
             self.min = None
         else:
@@ -142,6 +147,7 @@ class FibonacciHeap:
     # ---------------- consolidation helpers ----------------
     @staticmethod
     def _collect_ring(start: FibonacciNode) -> List[FibonacciNode]:
+        # Snapshot ring nodes before mutating pointers during iteration
         nodes: List[FibonacciNode] = []
         cur = start
         while True:
@@ -152,6 +158,7 @@ class FibonacciHeap:
         return nodes
 
     def _splice_into_root(self, node: FibonacciNode) -> None:
+        # Insert single node immediately to the right of self.min in the root ring
         assert self.min is not None
         node.left = self.min
         node.right = self.min.right
@@ -160,9 +167,11 @@ class FibonacciHeap:
 
     def _link(self, y: FibonacciNode, x: FibonacciNode) -> None:
         """Makes y a child of x (assuming x.key <= y.key)."""
+        # Detach y from its current circular ring
         y.left.right = y.right
         y.right.left = y.left
 
+        # Attach y into x's child ring (clearing mark since y is now a fresh child)
         y.parent = x
         y.mark = False
         if x.child is None:
@@ -178,9 +187,11 @@ class FibonacciHeap:
 
     def _consolidate(self) -> None:
         assert self.min is not None
+        # Upper bound on tree degree in an n-node Fibonacci Heap is O(log_phi n)
         max_deg = int(math.log(max(self.n, 1), 1.6180339887)) + 3
         degree_table: List[Optional[FibonacciNode]] = [None] * max_deg
 
+        # Combine root trees of equal degree until every occupied degree is unique
         for w in self._collect_ring(self.min):
             x = w
             d = x.degree
@@ -190,6 +201,7 @@ class FibonacciHeap:
                 y = degree_table[d]
                 if y is None:
                     break
+                # Keep the smaller key as the parent root x
                 if x.key > y.key:
                     x, y = y, x
                 self._link(y, x)
@@ -197,6 +209,7 @@ class FibonacciHeap:
                 d += 1
             degree_table[d] = x
 
+        # Rebuild the circular root list and recompute self.min from degree_table
         self.min = None
         for node in degree_table:
             if node is not None:
@@ -253,6 +266,7 @@ def _verify_fib_heap(heap: FibonacciHeap, expect_consolidated: bool = False) -> 
     def check_ring(start: FibonacciNode, expected_parent: Optional[FibonacciNode]) -> List[FibonacciNode]:
         nodes: List[FibonacciNode] = []
         cur = start
+        # Walk circular doubly-linked ring and verify symmetric left/right links and parent
         while True:
             assert cur.right.left is cur and cur.left.right is cur, "Broken circular link"
             assert cur.parent is expected_parent, "Incorrect parent pointer"
@@ -281,6 +295,7 @@ def _verify_fib_heap(heap: FibonacciHeap, expect_consolidated: bool = False) -> 
         assert heap.min.key <= r.key, f"heap.min {heap.min.key} > root {r.key}"
         check_subtree(r)
 
+    # After extract_min + consolidation, no two root trees may share a degree
     if expect_consolidated:
         degrees = [r.degree for r in roots]
         assert len(degrees) == len(set(degrees)), f"Duplicate root degrees after extract_min: {degrees}"
@@ -309,12 +324,14 @@ def demo() -> None:
 
 def self_check() -> None:
     """Assert-based tests for empty heap, consolidation, union, and randomized fuzz."""
+    # Empty heap edge cases
     empty = FibonacciHeap()
     assert empty.is_empty() and len(empty) == 0
     assert empty.get_min() is None and empty.extract_min() is None
     assert empty.search(5) is False
     assert _verify_fib_heap(empty, expect_consolidated=True) == 0
 
+    # Canonical build and search before consolidation
     sample = build([20, 10, 30, 5, 40, 15])
     assert _verify_fib_heap(sample) == 6
     assert sample.get_min() == 5
@@ -404,6 +421,7 @@ def menu() -> None:
     ]
     h = FibonacciHeap()
     try:
+        # Dispatch interactive operations until Exit or EOF/Ctrl+C
         while True:
             print("\n------ FIBONACCI HEAP MENU ------")
             for number, label in enumerate(options, start=1):
@@ -438,6 +456,7 @@ def menu() -> None:
 
 
 def main() -> None:
+    # Parse CLI flag so --demo runs non-interactively
     parser = argparse.ArgumentParser(description="Practical 5(d): Fibonacci Heap")
     parser.add_argument(
         "--demo",

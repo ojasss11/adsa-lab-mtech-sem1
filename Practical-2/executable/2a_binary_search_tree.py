@@ -21,6 +21,7 @@ from typing import Any, List, Optional
 
 
 class Node:
+    # __slots__ restricts instance attributes to key/left/right for lower per-node memory overhead.
     __slots__ = ("key", "left", "right")
 
     def __init__(self, key: Any) -> None:
@@ -33,6 +34,7 @@ class BinarySearchTree:
     """BST with unique keys: left subtree < node < right subtree."""
 
     def __init__(self) -> None:
+        # Empty tree starts with root = None and node count = 0.
         self.root: Optional[Node] = None
         self._size = 0
 
@@ -44,6 +46,7 @@ class BinarySearchTree:
         return self.root is None
 
     def search(self, key: Any) -> bool:
+        # Iterative BST descent: follow left for smaller keys, right for larger keys.
         node = self.root
         while node is not None:
             if key == node.key:
@@ -52,11 +55,13 @@ class BinarySearchTree:
         return False
 
     def minimum(self) -> Any:
+        # Smallest key in a BST always sits at the leftmost node.
         if self.root is None:
             raise ValueError("minimum() of empty tree")
         return self._min_node(self.root).key
 
     def maximum(self) -> Any:
+        # Largest key in a BST always sits at the rightmost node.
         if self.root is None:
             raise ValueError("maximum() of empty tree")
         node = self.root
@@ -71,6 +76,7 @@ class BinarySearchTree:
     # ---------------- updates ----------------
     def insert(self, key: Any) -> bool:
         """Inserts key; returns False if it is a duplicate."""
+        # Single-element list lets _insert report whether a new node was actually added.
         inserted = [False]
         self.root = self._insert(self.root, key, inserted)
         if inserted[0]:
@@ -79,6 +85,7 @@ class BinarySearchTree:
 
     def delete(self, key: Any) -> bool:
         """Deletes key; returns False if it is not present."""
+        # Single-element list tracks whether key existed so _size is decremented accurately.
         deleted = [False]
         self.root = self._delete(self.root, key, deleted)
         if deleted[0]:
@@ -87,16 +94,19 @@ class BinarySearchTree:
 
     # ---------------- traversals ----------------
     def inorder(self) -> List[Any]:
+        # Left -> Root -> Right yields keys in strictly ascending order.
         out: List[Any] = []
         self._inorder(self.root, out)
         return out
 
     def preorder(self) -> List[Any]:
+        # Root -> Left -> Right captures top-down tree structure.
         out: List[Any] = []
         self._preorder(self.root, out)
         return out
 
     def postorder(self) -> List[Any]:
+        # Left -> Right -> Root visits children before their parent.
         out: List[Any] = []
         self._postorder(self.root, out)
         return out
@@ -105,6 +115,7 @@ class BinarySearchTree:
         """Sideways drawing: root on the left, right subtree above, left below."""
         lines: List[str] = []
 
+        # Reverse inorder (Right -> Root -> Left) prints top-to-bottom as a rotated tree.
         def walk(node: Optional[Node], depth: int) -> None:
             if node is not None:
                 walk(node.right, depth + 1)
@@ -116,9 +127,11 @@ class BinarySearchTree:
 
     # ---------------- recursive helpers ----------------
     def _insert(self, node: Optional[Node], key: Any, inserted: list) -> Node:
+        # Base case: reached an empty child slot, so allocate and return the new leaf.
         if node is None:
             inserted[0] = True
             return Node(key)
+        # Recurse left or right; equal keys are ignored to reject duplicates.
         if key < node.key:
             node.left = self._insert(node.left, key, inserted)
         elif key > node.key:
@@ -126,8 +139,10 @@ class BinarySearchTree:
         return node
 
     def _delete(self, node: Optional[Node], key: Any, deleted: list) -> Optional[Node]:
+        # Base case: key not found in this branch.
         if node is None:
             return None
+        # Search down the left or right subtree until key matches node.key.
         if key < node.key:
             node.left = self._delete(node.left, key, deleted)
         elif key > node.key:
@@ -142,33 +157,39 @@ class BinarySearchTree:
             # Case 3 (two children): copy inorder successor, then delete it
             successor = self._min_node(node.right)
             node.key = successor.key
+            # Pass a throwaway flag because this deletion removes the duplicate successor only.
             node.right = self._delete(node.right, successor.key, [False])
         return node
 
     @staticmethod
     def _min_node(node: Node) -> Node:
+        # Follow left pointers until no left child remains.
         while node.left is not None:
             node = node.left
         return node
 
     def _height(self, node: Optional[Node]) -> int:
+        # Level-count convention: empty subtree has height 0, leaf has height 1.
         if node is None:
             return 0
         return 1 + max(self._height(node.left), self._height(node.right))
 
     def _inorder(self, node: Optional[Node], out: List[Any]) -> None:
+        # Visit left subtree, record key, then visit right subtree.
         if node is not None:
             self._inorder(node.left, out)
             out.append(node.key)
             self._inorder(node.right, out)
 
     def _preorder(self, node: Optional[Node], out: List[Any]) -> None:
+        # Record key first, then recurse on left and right subtrees.
         if node is not None:
             out.append(node.key)
             self._preorder(node.left, out)
             self._preorder(node.right, out)
 
     def _postorder(self, node: Optional[Node], out: List[Any]) -> None:
+        # Recurse on left and right subtrees before recording key.
         if node is not None:
             self._postorder(node.left, out)
             self._postorder(node.right, out)
@@ -176,6 +197,7 @@ class BinarySearchTree:
 
 
 def build(values) -> BinarySearchTree:
+    # Convenience helper to populate a BST sequentially from an iterable of keys.
     tree = BinarySearchTree()
     for v in values:
         tree.insert(v)
@@ -279,6 +301,7 @@ class _EndOfInput(Exception):
 
 
 def _ask(prompt: str) -> str:
+    # Convert EOF/Ctrl+C into a clean exit sentinel instead of a traceback.
     try:
         return input(prompt).strip()
     except (EOFError, KeyboardInterrupt):
@@ -287,6 +310,7 @@ def _ask(prompt: str) -> str:
 
 def _ask_keys(prompt: str) -> Optional[List[int]]:
     """Reads one or more integers separated by spaces/commas; None if invalid."""
+    # Allow comma- or space-separated batch input (e.g. "50, 30 70").
     tokens = _ask(prompt).replace(",", " ").split()
     if not tokens:
         print("  No value entered.")
@@ -299,6 +323,7 @@ def _ask_keys(prompt: str) -> Optional[List[int]]:
 
 
 def _display(tree: BinarySearchTree) -> None:
+    # Print summary metrics followed by the sideways ASCII tree representation.
     if tree.is_empty():
         print("  Tree is empty")
         return
@@ -315,11 +340,13 @@ def menu() -> None:
                "Display", "Quick Demo", "Exit"]
     tree = BinarySearchTree()
     try:
+        # Loop until the user selects Exit or closes standard input.
         while True:
             print("\n------ BINARY SEARCH TREE MENU ------")
             for number, label in enumerate(options, start=1):
                 print(f"  {number}. {label}")
             choice = _ask(f"Enter choice (1-{len(options)}): ")
+            # Dispatch menu choice to the corresponding BST operation.
             if choice == "1":
                 keys = _ask_keys("Key(s) to insert: ")
                 for key in keys or []:
@@ -354,6 +381,7 @@ def menu() -> None:
 
 
 def main() -> None:
+    # Support --demo for non-interactive verification, otherwise run self_check then interactive menu.
     parser = argparse.ArgumentParser(description="Practical 2(a): Binary Search Tree")
     parser.add_argument("--demo", action="store_true",
                         help="run demo() and self_check() without any input")

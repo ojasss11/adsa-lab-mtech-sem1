@@ -44,6 +44,7 @@ class Stack:
         Insert an element at the top of the stack.
         New node becomes the new head (top).
         """
+        # Prepend new node at head so push executes in O(1) time
         new_node = Node(value)
         new_node.next = self.top  # link new node to current top
         self.top = new_node       # update top to the new node
@@ -57,10 +58,12 @@ class Stack:
         Remove and return the top element.
         Returns None on underflow (empty stack).
         """
+        # Guard against Stack Underflow when top is None
         if self.is_empty():
             print("\nUnderflow! Stack is empty. Cannot pop.")
             return None
 
+        # Pop by reading head payload and advancing top to the next node
         value = self.top.data
         self.top = self.top.next  # move top to the next node
         self.count -= 1
@@ -74,6 +77,7 @@ class Stack:
         Return the top element without removing it.
         Returns None if the stack is empty.
         """
+        # Guard against peeking an empty stack
         if self.is_empty():
             print("\nUnderflow! Stack is empty. Nothing to peek.")
             return None
@@ -94,6 +98,7 @@ class Stack:
         print("        STACK USING SINGLY LINKED LIST")
         print("=" * 50)
 
+        # Short-circuit display when stack has no nodes
         if self.is_empty():
             print("  Top")
             print("   ↓")
@@ -145,6 +150,7 @@ def main():
     print("\nStack created (grows dynamically — no fixed capacity).")
     print("LIFO: Last In, First Out | Top = head of the list")
 
+    # Create unbounded linked stack and run interactive menu loop
     stack = Stack()
 
     while True:

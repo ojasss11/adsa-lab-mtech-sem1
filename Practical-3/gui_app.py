@@ -20,6 +20,7 @@ from red_black_tree import BLACK, RED, RBNode, RedBlackTree
 # Layout / drawing constants
 # ---------------------------------------------------------------------------
 
+# Geometric spacing and colour palette constants for AVL vs Red-Black rendering.
 NODE_RADIUS: int = 22
 LEVEL_GAP: int = 80
 H_PADDING: int = 40
@@ -50,6 +51,7 @@ class TreeVisualizerApp:
     """
 
     def __init__(self, root: tk.Tk, initial_mode: str = "AVL") -> None:
+        # Normalize mode selector string and configure main window geometry.
         self.root = root
         mode = "RBT" if initial_mode.upper() in {"RBT", "RED-BLACK", "REDBLACK"} else "AVL"
         title_mode = "AVL" if mode == "AVL" else "Red-Black"
@@ -57,6 +59,7 @@ class TreeVisualizerApp:
         self.root.minsize(960, 640)
         self.root.geometry("1100x720")
 
+        # Initialize Tk control variables and active tree backend instance.
         self.mode: tk.StringVar = tk.StringVar(value=mode)
         self.key_var: tk.StringVar = tk.StringVar()
         self.tree: TreeBackend = AVLTree() if mode == "AVL" else RedBlackTree()
@@ -72,6 +75,7 @@ class TreeVisualizerApp:
 
     def _build_layout(self) -> None:
         """Assemble toolbar, canvas, and metrics panels."""
+        # Expand central canvas row (row 1) on resize while keeping toolbar/metrics fixed.
         self.root.columnconfigure(0, weight=1)
         self.root.rowconfigure(1, weight=1)
         self.root.rowconfigure(2, weight=0)
@@ -86,6 +90,7 @@ class TreeVisualizerApp:
         toolbar.grid(row=0, column=0, sticky="ew")
         toolbar.columnconfigure(7, weight=1)
 
+        # Key input box + Insert and Clear action buttons.
         ttk.Label(toolbar, text="Key:").grid(row=0, column=0, padx=(0, 4))
 
         self.entry = ttk.Entry(toolbar, textvariable=self.key_var, width=12)
@@ -110,6 +115,7 @@ class TreeVisualizerApp:
             row=0, column=4, sticky="ns", padx=(0, 16)
         )
 
+        # Backend mode radio buttons (AVL vs Red-Black) and live mode badge.
         ttk.Label(toolbar, text="Mode:").grid(row=0, column=5, padx=(0, 4))
 
         mode_frame = ttk.Frame(toolbar)
@@ -140,6 +146,7 @@ class TreeVisualizerApp:
 
     def _build_canvas_panel(self) -> None:
         """Create the central scrollable canvas for tree rendering."""
+        # Scrollable Tkinter canvas framed with horizontal and vertical scrollbars.
         canvas_frame = ttk.Frame(self.root, padding=(12, 0))
         canvas_frame.grid(row=1, column=0, sticky="nsew")
         canvas_frame.columnconfigure(0, weight=1)
@@ -174,6 +181,7 @@ class TreeVisualizerApp:
 
     def _build_metrics_panel(self) -> None:
         """Create the bottom real-time metrics / status log."""
+        # Metrics summary banner above a read-only scrolled operation log.
         metrics_frame = ttk.LabelFrame(
             self.root,
             text="Metrics Log",
@@ -216,6 +224,7 @@ class TreeVisualizerApp:
 
     def _bind_events(self) -> None:
         """Wire keyboard shortcuts and resize redraws."""
+        # Bind Enter for quick insertion, Ctrl+R for reset, and <Configure> for re-centring.
         self.root.bind("<Return>", lambda _event: self._on_insert())
         self.root.bind("<Control-r>", lambda _event: self._on_clear())
         self.canvas.bind("<Configure>", self._on_canvas_resize)
@@ -226,6 +235,7 @@ class TreeVisualizerApp:
 
     def _on_insert(self) -> None:
         """Validate input, insert into the active tree, and refresh UI."""
+        # Validate integer key input before mutating the active tree backend.
         raw: str = self.key_var.get().strip()
         if not raw:
             messagebox.showwarning("Input Required", "Please enter an integer key.")
@@ -241,6 +251,7 @@ class TreeVisualizerApp:
             self.key_var.set("")
             return
 
+        # Snapshot rotation/recolor counters to report exact per-insertion deltas.
         before_rotations: int = self.tree.rotation_count
         before_recolors: int = getattr(self.tree, "recolor_count", 0)
 
@@ -262,6 +273,7 @@ class TreeVisualizerApp:
         if delta_rot == 0 and delta_rec == 0:
             detail_parts.append("no structural change (duplicate or trivial)")
 
+        # Refresh summary strip, append log entry, and redraw updated tree geometry.
         self._update_metrics()
         self._log(" | ".join(detail_parts) + " || " + self.metrics_summary.cget("text"))
         self._redraw()
@@ -269,6 +281,7 @@ class TreeVisualizerApp:
     def _on_clear(self) -> None:
         """Reset the active tree backend and clear the canvas / log."""
         self._reset_tree()
+        # Wipe canvas and log before re-initializing empty placeholder.
         self.canvas.delete("all")
         self._clear_log()
         self._log(f"Tree reset. Mode: {self._mode_label()}.")
@@ -279,6 +292,7 @@ class TreeVisualizerApp:
         """Switch between AVL and Red-Black backends, resetting state."""
         self._reset_tree()
         self.mode_badge.configure(text=f"Mode: {self._mode_label()}")
+        # Wipe canvas and log when switching between AVL and Red-Black backends.
         self.canvas.delete("all")
         self._clear_log()
         self._log(f"Switched to {self._mode_label()} mode. Tree cleared.")
@@ -304,6 +318,7 @@ class TreeVisualizerApp:
             self.tree = RedBlackTree()
 
     def _is_empty(self) -> bool:
+        # AVL uses None for empty root; Red-Black uses the shared NIL sentinel.
         if isinstance(self.tree, AVLTree):
             return self.tree.root is None
         return self.tree._is_nil(self.tree.root)
@@ -337,6 +352,7 @@ class TreeVisualizerApp:
             self.metrics_summary.configure(text=summary)
             return
 
+        # Extract tree-specific metrics: AVL balance factor vs RBT black-height & colours.
         if isinstance(self.tree, AVLTree):
             assert self.tree.root is not None
             height: int = self.tree._height(self.tree.root)
@@ -377,6 +393,7 @@ class TreeVisualizerApp:
 
     def _redraw(self) -> None:
         """Clear the canvas and redraw the current tree."""
+        # Clear previous items and show empty-state hint when tree has no nodes.
         self.canvas.delete("all")
 
         if self._is_empty():
@@ -388,6 +405,7 @@ class TreeVisualizerApp:
             self._draw_placeholder()
             return
 
+        # Draw parent-child edges first so node ovals render cleanly on top.
         self._draw_edges(positions)
         self._draw_nodes(positions)
         self._update_scroll_region(positions)
@@ -411,6 +429,7 @@ class TreeVisualizerApp:
         Uses an in-order index for horizontal placement so sibling subtrees
         never overlap, and depth for vertical placement.
         """
+        # Step 1: collect nodes in-order to assign non-overlapping horizontal slots.
         nodes_inorder: List[Any] = []
         self._collect_inorder_nodes(self._get_root(), nodes_inorder)
 
@@ -425,6 +444,7 @@ class TreeVisualizerApp:
         index_map = {id(node): idx for idx, node in enumerate(nodes_inorder)}
         positions: List[Tuple[Any, float, float]] = []
 
+        # Step 2: map each node's in-order index to X and recursion depth to Y.
         def walk(node: Any, depth: int) -> None:
             if self._node_is_empty(node):
                 return
@@ -450,8 +470,10 @@ class TreeVisualizerApp:
 
     def _draw_edges(self, positions: List[Tuple[Any, float, float]]) -> None:
         """Draw parent-to-child line segments beneath the node circles."""
+        # Draw line segments connecting every node to its non-empty left/right children.
         pos_map = {id(node): (x, y) for node, x, y in positions}
 
+        # Connect each node to its non-empty left and right children.
         for node, x, y in positions:
             for child in (self._left_of(node), self._right_of(node)):
                 if self._node_is_empty(child):
@@ -469,6 +491,7 @@ class TreeVisualizerApp:
 
     def _draw_nodes(self, positions: List[Tuple[Any, float, float]]) -> None:
         """Draw filled node circles with key labels and annotations."""
+        # Render each node's circle, key text, and metadata annotation (h/bf or RED/BLACK).
         for node, x, y in positions:
             fill, outline, label, annotation = self._node_style(node)
             self.canvas.create_oval(
@@ -501,6 +524,7 @@ class TreeVisualizerApp:
 
     def _node_style(self, node: Any) -> Tuple[str, str, str, str]:
         """Return ``(fill, outline, key_label, annotation)`` for *node*."""
+        # Choose AVL blue + height/bf annotation vs Red-Black RED/BLACK fill + colour label.
         if isinstance(self.tree, AVLTree):
             assert isinstance(node, AVLNode)
             bf: int = self.tree._balance_factor(node)
@@ -517,6 +541,7 @@ class TreeVisualizerApp:
         positions: List[Tuple[Any, float, float]],
     ) -> None:
         """Expand the scrollable region to fit every drawn node."""
+        # Update canvas scrollregion with padding around outermost node bounds.
         if not positions:
             return
         xs = [p[1] for p in positions]
@@ -568,6 +593,7 @@ class TreeVisualizerApp:
 
 def main(initial_mode: str = "AVL") -> None:
     """Bootstrap the visualizer window."""
+    # Instantiate root Tk window, select best available ttk theme, and launch visualizer.
     window = tk.Tk()
     try:
         # Prefer native theme when available.

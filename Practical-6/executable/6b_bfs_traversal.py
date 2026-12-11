@@ -43,21 +43,25 @@ class Graph:
             self.adj[v] = []
 
     def add_edge(self, u: Any, v: Any) -> None:
+        # Ensure both endpoint vertices exist in the adjacency map
         self.add_vertex(u)
         self.add_vertex(v)
         self.adj[u].append(v)
+        # Mirror edge for undirected graphs, avoiding duplicate self-loop entries
         if not self.directed and u != v:
             self.adj[v].append(u)
 
     # ---------------- traversals ----------------
     def _bfs_from(self, start: Any, visited: Set[Any]) -> List[Any]:
         order: List[Any] = []
+        # FIFO queue drives level-by-level expansion; mark visited on enqueue
         queue: Deque[Any] = deque([start])
         visited.add(start)
 
         while queue:
             vertex = queue.popleft()
             order.append(vertex)
+            # Mark neighbours visited when enqueued to avoid duplicate queue entries
             for neighbour in self.adj[vertex]:
                 if neighbour not in visited:
                     visited.add(neighbour)
@@ -79,8 +83,10 @@ class Graph:
 
         visited: Set[Any] = set()
         components: List[List[Any]] = []
+        # Visit chosen start vertex first (if given), then remaining vertices
         seeds = [start] + [v for v in self.adj if v != start] if start is not None else list(self.adj)
         for v in seeds:
+            # Each unvisited seed initiates BFS for a new connected component
             if v not in visited:
                 components.append(self._bfs_from(v, visited))
         return components
@@ -89,11 +95,13 @@ class Graph:
         """Unweighted shortest-path distances from start (-1 for unreachable vertices)."""
         if start not in self.adj:
             raise KeyError(f"Starting vertex {start!r} not found in graph")
+        # -1 doubles as "unvisited" and "unreachable" sentinel
         dist: Dict[Any, int] = {v: -1 for v in self.adj}
         dist[start] = 0
         queue: Deque[Any] = deque([start])
         while queue:
             u = queue.popleft()
+            # First time a vertex is reached in BFS gives its minimum hop count
             for nb in self.adj[u]:
                 if dist[nb] == -1:
                     dist[nb] = dist[u] + 1
@@ -207,6 +215,7 @@ class _EndOfInput(Exception):
 
 
 def _ask(prompt: str) -> str:
+    # Convert EOF/Ctrl+C into _EndOfInput for clean menu exit
     try:
         return input(prompt).strip()
     except (EOFError, KeyboardInterrupt):
@@ -291,6 +300,7 @@ def menu() -> None:
 
 
 def main() -> None:
+    # Parse --demo flag to support non-interactive execution
     parser = argparse.ArgumentParser(description="Practical 6(b): BFS Graph Traversal")
     parser.add_argument(
         "--demo",

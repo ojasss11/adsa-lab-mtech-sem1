@@ -23,26 +23,32 @@ def solve_n_queens(n: int) -> Optional[List[List[int]]]:
     """Returns one N x N board (1 = Queen, 0 = empty), or None if unsolvable."""
     if n < 1:
         raise ValueError("Board size N must be >= 1")
+    # N = 2 and N = 3 have no non-attacking queen placement
     if n in (2, 3):
         return None
 
+    # Track occupied columns and diagonals in O(1); main diag = r-c, anti-diag = r+c
     placement: List[int] = [-1] * n
     cols: Set[int] = set()
     diag1: Set[int] = set()  # row - col
     diag2: Set[int] = set()  # row + col
 
     def backtrack(row: int) -> bool:
+        # Base case: all N rows hold non-attacking queens
         if row == n:
             return True
         for col in range(n):
+            # Prune columns or diagonals already attacked by an earlier row's queen
             if col in cols or (row - col) in diag1 or (row + col) in diag2:
                 continue
+            # Place queen and mark column + both diagonals
             placement[row] = col
             cols.add(col)
             diag1.add(row - col)
             diag2.add(row + col)
             if backtrack(row + 1):
                 return True
+            # Undo placement (backtrack) before trying the next column
             cols.remove(col)
             diag1.remove(row - col)
             diag2.remove(row + col)
@@ -66,6 +72,7 @@ def solve_all_n_queens(n: int) -> List[List[int]]:
     diag1: Set[int] = set()
     diag2: Set[int] = set()
 
+    # Enumerate every valid placement by continuing search after recording each solution
     def backtrack(row: int) -> None:
         if row == n:
             solutions.append(list(placement))
@@ -78,6 +85,7 @@ def solve_all_n_queens(n: int) -> List[List[int]]:
             diag1.add(row - col)
             diag2.add(row + col)
             backtrack(row + 1)
+            # Restore conflict sets on backtrack
             cols.remove(col)
             diag1.remove(row - col)
             diag2.remove(row + col)
@@ -109,6 +117,7 @@ def _is_valid_board(board: List[List[int]]) -> bool:
                 return False
     if len(queens) != n:
         return False
+    # Verify N distinct rows, columns, and both diagonal orientations
     rows = {r for r, _ in queens}
     cols = {c for _, c in queens}
     d1 = {r - c for r, c in queens}

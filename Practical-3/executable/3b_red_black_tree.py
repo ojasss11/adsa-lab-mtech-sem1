@@ -41,6 +41,7 @@ class RedBlackTree:
     """Self-balancing Red-Black BST using a shared BLACK NIL sentinel."""
 
     def __init__(self) -> None:
+        # Shared BLACK NIL sentinel replaces None leaves so fixup rotations stay branch-free.
         self.NIL: RBNode = RBNode(key=None, color=BLACK)
         self.NIL.left = self.NIL
         self.NIL.right = self.NIL
@@ -60,6 +61,7 @@ class RedBlackTree:
         return self.root is self.NIL
 
     def search(self, key: Any) -> bool:
+        # Standard BST search stopping at NIL sentinel.
         node = self.root
         while node is not self.NIL:
             if key == node.key:
@@ -75,6 +77,7 @@ class RedBlackTree:
     def maximum(self) -> Any:
         if self.root is self.NIL:
             raise ValueError("maximum() of empty tree")
+        # Maximum key lies at the rightmost non-NIL node.
         node = self.root
         while node.right is not self.NIL:
             node = node.right
@@ -86,6 +89,7 @@ class RedBlackTree:
 
     def black_height(self) -> int:
         """Number of BLACK non-NIL nodes on any root-to-NIL path (0 if empty)."""
+        # Count BLACK non-NIL nodes along the leftmost path (all root-to-NIL paths match by Property 5).
         count = 0
         node = self.root
         while node is not self.NIL:
@@ -97,6 +101,7 @@ class RedBlackTree:
     # ---------------- updates ----------------
     def insert(self, key: Any) -> bool:
         """Inserts key and repairs RB invariants; False if duplicate."""
+        # Phase 1: iterative BST search for insertion point (reject duplicates).
         self.last_events = []
         parent = self.NIL
         current = self.root
@@ -109,11 +114,13 @@ class RedBlackTree:
             else:
                 return False
 
+        # Phase 2: allocate RED node with NIL leaves so Property 5 (black-height) is preserved.
         node = RBNode(key, color=RED)
         node.left = self.NIL
         node.right = self.NIL
         node.parent = parent
 
+        # Phase 3: link under parent (or set as root) and repair any Red-Red violation.
         if parent is self.NIL:
             self.root = node
         elif key < parent.key:
@@ -127,6 +134,7 @@ class RedBlackTree:
 
     def delete(self, key: Any) -> bool:
         """Deletes key and repairs RB invariants; False if not present."""
+        # Locate target node z via BST descent.
         self.last_events = []
         z = self.root
         while z is not self.NIL:
@@ -136,9 +144,11 @@ class RedBlackTree:
         if z is self.NIL:
             return False
 
+        # y is the node actually removed or moved; remember its colour for Property 5 check.
         y = z
         y_original_color = y.color
 
+        # Case A/B: z has at most one non-NIL child -> transplant child x into z's spot.
         if z.left is self.NIL:
             x = z.right
             self._transplant(z, z.right)
@@ -146,9 +156,11 @@ class RedBlackTree:
             x = z.left
             self._transplant(z, z.left)
         else:
+            # Case C: 2 children -> replace z with its inorder successor y from right subtree.
             y = self._min_node(z.right)
             y_original_color = y.color
             x = y.right
+            # Keep x.parent pointing at y even when x is NIL (needed by _delete_fixup).
             if y.parent is z:
                 x.parent = y
             else:
@@ -161,8 +173,10 @@ class RedBlackTree:
             y.color = z.color
 
         self._size -= 1
+        # Removing/moving a BLACK node drops black-height on x's path; run fixup to restore it.
         if y_original_color == BLACK:
             self._delete_fixup(x)
+        # Restore NIL.parent invariant in case fixup touched NIL.
         self.NIL.parent = self.NIL
         return True
 
@@ -210,11 +224,13 @@ class RedBlackTree:
 
     # ---------------- rotations & fixup ----------------
     def _recolor(self, node: RBNode, color: str) -> None:
+        # Ignore NIL and no-op assignments when counting recolors.
         if node is not self.NIL and node.color != color:
             node.color = color
             self.recolor_count += 1
 
     def _left_rotate(self, x: RBNode) -> None:
+        # Rotate x left: promote y = x.right and adopt y.left as x.right.
         y = x.right
         assert y is not self.NIL
         x.right = y.left
@@ -232,6 +248,7 @@ class RedBlackTree:
         self.rotation_count += 1
 
     def _right_rotate(self, y: RBNode) -> None:
+        # Rotate y right: promote x = y.left and adopt x.right as y.left.
         x = y.left
         assert x is not self.NIL
         y.left = x.right
@@ -249,6 +266,7 @@ class RedBlackTree:
         self.rotation_count += 1
 
     def _transplant(self, u: RBNode, v: RBNode) -> None:
+        # Replace subtree rooted at u with subtree rooted at v in u's parent.
         if u.parent is self.NIL:
             self.root = v
         elif u is u.parent.left:
@@ -258,11 +276,13 @@ class RedBlackTree:
         v.parent = u.parent
 
     def _insert_fixup(self, z: RBNode) -> None:
+        # Loop while parent is RED (Property 4 violation: consecutive RED nodes).
         while z.parent.color == RED:
             parent = z.parent
             grandparent = parent.parent
             if parent is grandparent.left:
                 uncle = grandparent.right
+                # Insert Case 1 (left): RED uncle -> recolor parent/uncle BLACK, grandparent RED, move z up.
                 if uncle.color == RED:
                     self._recolor(parent, BLACK)
                     self._recolor(uncle, BLACK)
@@ -270,12 +290,14 @@ class RedBlackTree:
                     self.last_events.append(f"Case 1 recolor at {grandparent.key}")
                     z = grandparent
                 else:
+                    # Insert Case 2 (LR triangle): left-rotate parent to convert into Case 3 line.
                     if z is parent.right:
                         self.last_events.append(f"Case 2 LR left-rotate at {parent.key}")
                         z = parent
                         self._left_rotate(z)
                         parent = z.parent
                         grandparent = parent.parent
+                    # Insert Case 3 (LL line): recolor parent/grandparent and right-rotate grandparent.
                     self._recolor(parent, BLACK)
                     self._recolor(grandparent, RED)
                     self.last_events.append(
@@ -283,7 +305,9 @@ class RedBlackTree:
                     )
                     self._right_rotate(grandparent)
             else:
+                # Mirror branch: parent is grandparent's right child, uncle is left child.
                 uncle = grandparent.left
+                # Insert Case 1 (right): RED uncle -> recolor parent/uncle BLACK, grandparent RED, move z up.
                 if uncle.color == RED:
                     self._recolor(parent, BLACK)
                     self._recolor(uncle, BLACK)
@@ -291,12 +315,14 @@ class RedBlackTree:
                     self.last_events.append(f"Case 1 recolor at {grandparent.key}")
                     z = grandparent
                 else:
+                    # Insert Case 2 (RL triangle): right-rotate parent to convert into Case 3 line.
                     if z is parent.left:
                         self.last_events.append(f"Case 2 RL right-rotate at {parent.key}")
                         z = parent
                         self._right_rotate(z)
                         parent = z.parent
                         grandparent = parent.parent
+                    # Insert Case 3 (RR line): recolor parent/grandparent and left-rotate grandparent.
                     self._recolor(parent, BLACK)
                     self._recolor(grandparent, RED)
                     self.last_events.append(
@@ -304,29 +330,35 @@ class RedBlackTree:
                     )
                     self._left_rotate(grandparent)
 
+        # Property 2: root must always remain BLACK.
         self._recolor(self.root, BLACK)
 
     def _delete_fixup(self, x: RBNode) -> None:
+        # Loop while x carries an "extra black" (until reaching root or a RED node).
         while x is not self.root and x.color == BLACK:
             if x is x.parent.left:
                 w = x.parent.right
+                # Delete Case 1 (left): sibling w is RED -> swap colours and left-rotate parent to expose BLACK sibling.
                 if w.color == RED:
                     self._recolor(w, BLACK)
                     self._recolor(x.parent, RED)
                     self._left_rotate(x.parent)
                     self.last_events.append(f"Delete Case 1 left-rotate at {x.parent.key}")
                     w = x.parent.right
+                # Delete Case 2 (left): sibling w and both nephews are BLACK -> paint w RED and push extra black up.
                 if w.left.color == BLACK and w.right.color == BLACK:
                     self._recolor(w, RED)
                     self.last_events.append(f"Delete Case 2 recolor sibling {w.key}")
                     x = x.parent
                 else:
+                    # Delete Case 3 (left): far nephew (w.right) is BLACK -> rotate w right so far nephew becomes RED.
                     if w.right.color == BLACK:
                         self._recolor(w.left, BLACK)
                         self._recolor(w, RED)
                         self._right_rotate(w)
                         self.last_events.append(f"Delete Case 3 right-rotate at {w.key}")
                         w = x.parent.right
+                    # Delete Case 4 (left): far nephew is RED -> transfer parent colour to w, blacken parent & nephew, rotate left.
                     self._recolor(w, x.parent.color)
                     self._recolor(x.parent, BLACK)
                     self._recolor(w.right, BLACK)
@@ -334,24 +366,29 @@ class RedBlackTree:
                     self.last_events.append(f"Delete Case 4 left-rotate at {x.parent.key}")
                     x = self.root
             else:
+                # Mirror branch: x is right child, sibling w is left child.
                 w = x.parent.left
+                # Delete Case 1 (right): sibling w is RED -> swap colours and right-rotate parent to expose BLACK sibling.
                 if w.color == RED:
                     self._recolor(w, BLACK)
                     self._recolor(x.parent, RED)
                     self._right_rotate(x.parent)
                     self.last_events.append(f"Delete Case 1 right-rotate at {x.parent.key}")
                     w = x.parent.left
+                # Delete Case 2 (right): sibling w and both nephews are BLACK -> paint w RED and push extra black up.
                 if w.right.color == BLACK and w.left.color == BLACK:
                     self._recolor(w, RED)
                     self.last_events.append(f"Delete Case 2 recolor sibling {w.key}")
                     x = x.parent
                 else:
+                    # Delete Case 3 (right): far nephew (w.left) is BLACK -> rotate w left so far nephew becomes RED.
                     if w.left.color == BLACK:
                         self._recolor(w.right, BLACK)
                         self._recolor(w, RED)
                         self._left_rotate(w)
                         self.last_events.append(f"Delete Case 3 left-rotate at {w.key}")
                         w = x.parent.left
+                    # Delete Case 4 (right): far nephew is RED -> transfer parent colour to w, blacken parent & nephew, rotate right.
                     self._recolor(w, x.parent.color)
                     self._recolor(x.parent, BLACK)
                     self._recolor(w.left, BLACK)
@@ -359,6 +396,7 @@ class RedBlackTree:
                     self.last_events.append(f"Delete Case 4 right-rotate at {x.parent.key}")
                     x = self.root
 
+        # Absorb any remaining extra black (if loop ended at a RED node or root).
         self._recolor(x, BLACK)
 
     # ---------------- internal helpers ----------------
@@ -441,6 +479,7 @@ def demo() -> None:
 
 def _verify_rb(tree: RedBlackTree) -> int:
     """Verifies all 5 Red-Black invariants, BST ordering, parent links, and size."""
+    # Enforce Properties 1-3 (NIL BLACK, root BLACK, root parent NIL) and BST order.
     assert tree.NIL.color == BLACK, "NIL sentinel must stay BLACK"
 
     keys = tree.inorder()
@@ -470,6 +509,7 @@ def _verify_rb(tree: RedBlackTree) -> int:
             assert node.right.parent is node
             assert node.right.key > node.key
 
+        # Enforce Property 4: RED node cannot have a RED child.
         if node.color == RED:
             assert node.left.color == BLACK, (
                 f"Red-Red violation: {node.key}(R) -> left {node.left.key}(R)"
@@ -478,6 +518,7 @@ def _verify_rb(tree: RedBlackTree) -> int:
                 f"Red-Red violation: {node.key}(R) -> right {node.right.key}(R)"
             )
 
+        # Enforce Property 5: left and right black-heights must match at every node.
         left_bh = check(node.left)
         right_bh = check(node.right)
         assert left_bh == right_bh, (
@@ -678,6 +719,7 @@ def menu() -> None:
 
 
 def main() -> None:
+    # Parse CLI flag: --demo runs non-interactive walkthrough + self_check; default starts menu.
     parser = argparse.ArgumentParser(description="Practical 3(b): Red-Black Tree")
     parser.add_argument(
         "--demo",

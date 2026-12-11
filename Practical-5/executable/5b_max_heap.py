@@ -26,6 +26,7 @@ class MaxHeap:
     """Array-based binary Max-Heap: heap[parent] >= heap[child]."""
 
     def __init__(self) -> None:
+        # Level-order complete binary tree stored 0-indexed in a flat list
         self.heap: List[Any] = []
 
     # ---------------- queries ----------------
@@ -46,6 +47,7 @@ class MaxHeap:
     # ---------------- updates ----------------
     def insert(self, value: Any) -> None:
         """Inserts value and restores the max-heap property via sift-up."""
+        # Append new element at the end of the array, then bubble it up
         self.heap.append(value)
         self._heapify_up(len(self.heap) - 1)
 
@@ -54,6 +56,7 @@ class MaxHeap:
         if not self.heap:
             return None
         maximum = self.heap[0]
+        # Replace root with the last leaf and sift down to restore max-heap order
         last = self.heap.pop()
         if self.heap:
             self.heap[0] = last
@@ -64,6 +67,7 @@ class MaxHeap:
 
     # ---------------- internal helpers ----------------
     def _heapify_up(self, index: int) -> None:
+        # Swap with parent while current key violates max-heap order (child > parent)
         while index > 0:
             parent = (index - 1) // 2
             if self.heap[index] > self.heap[parent]:
@@ -74,6 +78,7 @@ class MaxHeap:
 
     def _heapify_down(self, index: int) -> None:
         n = len(self.heap)
+        # Repeatedly swap with the larger child until node >= both children
         while True:
             largest = index
             left = 2 * index + 1
@@ -96,6 +101,7 @@ class MaxHeap:
         def walk(idx: int, depth: int) -> None:
             if idx >= len(self.heap):
                 return
+            # Reverse inorder (right, root, left) renders the tree sideways
             walk(2 * idx + 2, depth + 1)
             lines.append("    " * depth + str(self.heap[idx]))
             walk(2 * idx + 1, depth + 1)
@@ -123,6 +129,7 @@ def build(values) -> MaxHeap:
 def _verify_max_heap(h: MaxHeap) -> None:
     """Asserts parent >= child for every node in the heap array."""
     n = len(h.heap)
+    # Check max-heap invariant against both children for every internal node
     for i in range(n):
         left = 2 * i + 1
         right = 2 * i + 2
@@ -151,12 +158,14 @@ def demo() -> None:
 
 def self_check() -> None:
     """Assert-based tests for empty heap, duplicates, ordering, and randomized fuzz."""
+    # Empty heap edge cases
     empty = MaxHeap()
     assert empty.is_empty() and len(empty) == 0
     assert empty.get_max() is None and empty.extract_max() is None
     assert empty.search(10) is False
     _verify_max_heap(empty)
 
+    # Canonical build, search, and descending extraction
     sample = build([20, 10, 30, 5, 40, 15])
     _verify_max_heap(sample)
     assert sample.get_max() == 40 and len(sample) == 6
@@ -238,6 +247,7 @@ def menu() -> None:
     ]
     h = MaxHeap()
     try:
+        # Dispatch interactive operations until Exit or EOF/Ctrl+C
         while True:
             print("\n------ MAX-HEAP MENU ------")
             for number, label in enumerate(options, start=1):
@@ -272,6 +282,7 @@ def menu() -> None:
 
 
 def main() -> None:
+    # Parse CLI flag so --demo runs non-interactively
     parser = argparse.ArgumentParser(description="Practical 5(b): Binary Max-Heap")
     parser.add_argument(
         "--demo",

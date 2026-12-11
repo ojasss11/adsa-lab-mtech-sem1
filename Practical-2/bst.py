@@ -349,6 +349,7 @@ class BinarySearchTree:
         return self._height(self._root)
 
     def _height(self, node: Optional[Node]) -> int:
+        # Base case: empty subtree has height -1 so a single root node has height 0.
         if node is None:
             return -1
         return 1 + max(self._height(node.left), self._height(node.right))
@@ -503,11 +504,13 @@ class BSTVisualizerApp:
     def _build_styles(self) -> None:
         """Configure ttk styles for a flat, modern control strip."""
         style = ttk.Style()
+        # Use 'clam' theme so custom button background colors render consistently across platforms.
         try:
             style.theme_use("clam")
         except tk.TclError:
             pass
 
+        # Label and frame styles matching the flat teal/slate palette.
         style.configure("Title.TLabel", font=("Segoe UI Semibold", 17), background=self.BG, foreground="#1A2B32")
         style.configure("Sub.TLabel", font=("Segoe UI", 10), background=self.BG, foreground=self.TEXT_MUTED)
         style.configure("Panel.TFrame", background=self.BG)
@@ -540,6 +543,7 @@ class BSTVisualizerApp:
 
     def _build_header(self) -> None:
         """Top title bar explaining what the app is."""
+        # Top banner frame anchored full-width above the controls.
         header = ttk.Frame(self.window, style="Panel.TFrame", padding=(20, 14, 20, 4))
         header.pack(fill=tk.X)
 
@@ -555,6 +559,7 @@ class BSTVisualizerApp:
         panel = ttk.Frame(self.window, style="Panel.TFrame", padding=(20, 12))
         panel.pack(fill=tk.X)
 
+        # Key input field focused on startup for rapid consecutive insertions.
         ttk.Label(panel, text="Key", style="Sub.TLabel").pack(side=tk.LEFT, padx=(0, 8))
 
         self.key_var = tk.StringVar()
@@ -576,6 +581,7 @@ class BSTVisualizerApp:
 
     def _build_canvas(self) -> None:
         """Create the drawing area for animated nodes and edges."""
+        # Expanding container so the drawing canvas claims all remaining vertical/horizontal space.
         frame = ttk.Frame(self.window, style="Panel.TFrame", padding=(20, 4, 20, 4))
         frame.pack(fill=tk.BOTH, expand=True)
 
@@ -593,6 +599,7 @@ class BSTVisualizerApp:
 
     def _build_status_and_traversals(self) -> None:
         """Bottom white card: status line + traversal outputs."""
+        # Bottom summary card displaying operation feedback and live traversal strings.
         card = ttk.Frame(self.window, style="Card.TFrame", padding=(18, 14, 18, 16))
         card.pack(fill=tk.X, padx=20, pady=(6, 18))
 
@@ -623,6 +630,7 @@ class BSTVisualizerApp:
 
     def _read_key(self) -> Optional[int]:
         """Read the entry box and convert it to an int (or show an error)."""
+        # Strip whitespace and reject empty or non-integer text before touching the BST.
         raw = self.key_var.get().strip()
         if not raw:
             self._set_status("Please enter an integer key first.")
@@ -664,6 +672,7 @@ class BSTVisualizerApp:
 
     def on_insert(self) -> None:
         """Insert: mutate the BST, then animate movers + fade-in the new node."""
+        # Ignore clicks/Enter while another animation is in progress.
         if self._busy:
             return
 
@@ -715,6 +724,7 @@ class BSTVisualizerApp:
         the successor key keeps its canvas object and slides into the
         deleted node's former structural position — smooth replacement.
         """
+        # Guard against overlapping animations, empty tree, or missing key.
         if self._busy:
             return
 
@@ -779,6 +789,7 @@ class BSTVisualizerApp:
 
     def on_search(self) -> None:
         """Search: if found, play an oscillating pulse ring around the node (3×)."""
+        # Prevent starting a search pulse during an active transition.
         if self._busy:
             return
 
@@ -850,6 +861,7 @@ class BSTVisualizerApp:
         if self.tree.is_empty():
             return layout
 
+        # Anchor root at horizontal center and halve horizontal spread at each depth.
         width = max(self.canvas.winfo_width(), 1)
         root = self.tree.root
         assert root is not None
@@ -865,8 +877,10 @@ class BSTVisualizerApp:
         layout: Dict[int, Tuple[float, float]],
     ) -> None:
         """Recursively assign screen coordinates (same idea as before)."""
+        # Base case: empty child branch.
         if node is None:
             return
+        # Record node's target center, then halve horizontal offset (clamped at 32px) for children.
         layout[node.key] = (x, y)
         child_y = y + self.LEVEL_GAP
         child_offset = max(offset / 2, 32)
@@ -1024,6 +1038,7 @@ class BSTVisualizerApp:
         """Collect every (parent, child) edge from the live BST."""
         pairs: List[Tuple[int, int]] = []
 
+        # Recursive DFS over the live BST to collect all parent-to-child line pairs.
         def walk(node: Optional[Node]) -> None:
             if node is None:
                 return
@@ -1152,6 +1167,7 @@ class BSTVisualizerApp:
         started = [None]  # mutable box so the nested frame can set it once
 
         def frame() -> None:
+            # Query Tcl's monotonic millisecond clock to keep animation speed FPS-independent.
             now = self.window.tk.call("clock", "milliseconds")
             if started[0] is None:
                 started[0] = int(now)
@@ -1222,6 +1238,7 @@ class BSTVisualizerApp:
         cycles_left = [self.PULSE_COUNT]
 
         def one_cycle() -> None:
+            # Stop pulsing if the target node was removed or all PULSE_COUNT cycles finished.
             if key not in self._nodes or cycles_left[0] <= 0:
                 self._cancel_pulse()
                 self._set_busy(False)

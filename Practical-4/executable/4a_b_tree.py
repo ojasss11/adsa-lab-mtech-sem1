@@ -21,6 +21,7 @@ from typing import Any, List, Optional
 
 
 class BTreeNode:
+    # Compact node layout: leaf flag, sorted keys, and child pointers
     __slots__ = ("leaf", "keys", "children")
 
     def __init__(self, leaf: bool = False) -> None:
@@ -33,8 +34,10 @@ class BTree:
     """Balanced multi-way search tree of minimum degree t (t >= 2)."""
 
     def __init__(self, t: int = 2) -> None:
+        # Minimum degree t >= 2 guarantees every non-root node has [t-1, 2t-1] keys
         if t < 2:
             raise ValueError("Minimum degree t must be at least 2")
+        # Start with an empty leaf node as the root
         self.root: BTreeNode = BTreeNode(True)
         self.t: int = t
 
@@ -44,22 +47,27 @@ class BTree:
         if node is None:
             node = self.root
 
+        # Advance past keys smaller than the target to find key or child branch
         i = 0
         while i < len(node.keys) and key > node.keys[i]:
             i += 1
 
+        # Exact match at index i in current node
         if i < len(node.keys) and key == node.keys[i]:
             return node
 
+        # Leaf reached without match: key is absent
         if node.leaf:
             return None
 
+        # Descend into the child bracketed by node.keys[i - 1] and node.keys[i]
         return self.search(key, node.children[i])
 
     def height(self) -> int:
         """Number of levels: 1 for a single root node (even when empty)."""
         levels = 1
         node = self.root
+        # All leaves lie at equal depth in a B-Tree, so following children[0] suffices
         while not node.leaf:
             levels += 1
             node = node.children[0]
@@ -72,20 +80,24 @@ class BTree:
         old_child = parent.children[i]
         new_child = BTreeNode(old_child.leaf)
 
+        # Promote median key at index t-1; distribute remaining 2t-2 keys evenly
         middle_key = old_child.keys[t - 1]
         new_child.keys = old_child.keys[t:]
         old_child.keys = old_child.keys[: t - 1]
 
+        # Internal nodes must also split their 2t children across old and new halves
         if not old_child.leaf:
             new_child.children = old_child.children[t:]
             old_child.children = old_child.children[:t]
 
+        # Link new right sibling and insert promoted median key into parent
         parent.children.insert(i + 1, new_child)
         parent.keys.insert(i, middle_key)
 
     def insert(self, key: Any) -> None:
         """Inserts key using pre-emptive top-down splitting (duplicates kept)."""
         root = self.root
+        # Full root (2t - 1 keys) triggers height growth via a new root above it
         if len(root.keys) == 2 * self.t - 1:
             new_root = BTreeNode(False)
             self.root = new_root
@@ -98,17 +110,21 @@ class BTree:
     def insert_non_full(self, node: BTreeNode, key: Any) -> None:
         i = len(node.keys) - 1
         if node.leaf:
+            # Shift larger keys right to insert key in sorted position inside leaf
             node.keys.append(key)
             while i >= 0 and key < node.keys[i]:
                 node.keys[i + 1] = node.keys[i]
                 i -= 1
             node.keys[i + 1] = key
         else:
+            # Find child index i where key belongs
             while i >= 0 and key < node.keys[i]:
                 i -= 1
             i += 1
+            # Pre-emptively split full child before descending so recursion never backtracks
             if len(node.children[i].keys) == 2 * self.t - 1:
                 self.split_child(node, i)
+                # After split, key may belong to the newly promoted right half
                 if key > node.keys[i]:
                     i += 1
             self.insert_non_full(node.children[i], key)
@@ -120,10 +136,12 @@ class BTree:
             node = self.root
 
         result: List[Any] = []
+        # Interleave each left child subtree with its separating parent key
         for i, key in enumerate(node.keys):
             if not node.leaf:
                 result.extend(self.inorder(node.children[i]))
             result.append(key)
+        # Visit the rightmost child subtree after the last key
         if not node.leaf:
             result.extend(self.inorder(node.children[-1]))
         return result
@@ -163,6 +181,7 @@ def _is_valid_btree(tree: BTree) -> bool:
     leaf_depths = set()
 
     def walk(node: BTreeNode, depth: int, is_root: bool, low: Any, high: Any) -> bool:
+        # Enforce B-Tree key-count bounds, sortedness, and value-range invariants
         if len(node.keys) > 2 * t - 1:
             return False
         if not is_root and len(node.keys) < t - 1:
@@ -178,12 +197,14 @@ def _is_valid_btree(tree: BTree) -> bool:
             return False
         if len(node.children) != len(node.keys) + 1:
             return False
+        # Partition [low, high] into child intervals using node.keys as separators
         bounds = [low] + node.keys + [high]
         return all(
             walk(c, depth + 1, False, bounds[i], bounds[i + 1])
             for i, c in enumerate(node.children)
         )
 
+    # All leaves must share the exact same depth
     return walk(tree.root, 0, True, None, None) and len(leaf_depths) == 1
 
 
@@ -330,9 +351,11 @@ def menu() -> None:
         "Exit",
     ]
     try:
+        # Prompt for minimum degree once before entering the command loop
         t = _ask_degree(default=2)
         tree = BTree(t)
         print(f"  Initialized B-Tree with minimum degree t={t}.")
+        # Dispatch menu actions until Exit or EOF/Ctrl+C
         while True:
             print("\n------ B-TREE MENU ------")
             for number, label in enumerate(options, start=1):
@@ -364,6 +387,7 @@ def menu() -> None:
 
 
 def main() -> None:
+    # Parse CLI flag so --demo runs non-interactively
     parser = argparse.ArgumentParser(description="Practical 4(a): B-Tree")
     parser.add_argument(
         "--demo",

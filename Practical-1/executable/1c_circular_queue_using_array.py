@@ -30,10 +30,12 @@ class CircularQueue:
     """Fixed-capacity FIFO queue on a circular array (modulo indexing)."""
 
     def __init__(self, capacity: int) -> None:
+        # Validate positive capacity before allocating fixed circular buffer
         if capacity <= 0:
             raise ValueError("capacity must be a positive integer")
         self._data: list = [None] * capacity
         self._capacity = capacity
+        # _front=0 and _rear=-1 with _count=0 places the first enqueue at index 0
         self._front = 0
         self._rear = -1
         self._count = 0
@@ -49,17 +51,21 @@ class CircularQueue:
         return self._count == self._capacity
 
     def enqueue(self, item: Any) -> None:
+        # Reject insertion when _count == _capacity to prevent overwriting front items
         if self.is_full():
             raise QueueOverflowError(
                 f"cannot enqueue {item!r}: queue is full (capacity {self._capacity})"
             )
+        # Advance _rear circularly using modulo arithmetic for wrap-around
         self._rear = (self._rear + 1) % self._capacity
         self._data[self._rear] = item
         self._count += 1
 
     def dequeue(self) -> Any:
+        # Reject removal when no items remain in the circular buffer
         if self.is_empty():
             raise QueueUnderflowError("cannot dequeue: queue is empty")
+        # Clear front slot and wrap _front forward circularly in O(1)
         item = self._data[self._front]
         self._data[self._front] = None
         self._front = (self._front + 1) % self._capacity
@@ -67,6 +73,7 @@ class CircularQueue:
         return item
 
     def peek(self) -> Any:
+        # Guard against peeking an empty circular queue
         if self.is_empty():
             raise QueueUnderflowError("cannot peek: queue is empty")
         return self._data[self._front]
@@ -81,6 +88,7 @@ class CircularQueue:
 
     def __iter__(self) -> Iterator[Any]:
         """Yields items from front to rear."""
+        # Yield exactly _count elements starting from _front with modulo wrap-around
         for i in range(self._count):
             yield self._data[(self._front + i) % self._capacity]
 
@@ -94,6 +102,7 @@ def demo() -> None:
     print("  PRACTICAL 1(c): CIRCULAR QUEUE USING ARRAY  (capacity = 4)")
     print("=" * 60)
 
+    # Walkthrough: fill buffer, test overflow, dequeue, wrap rear around, then underflow
     queue = CircularQueue(capacity=4)
     print(f"{'initial':<13}: {queue.raw_state()}")
 
@@ -113,6 +122,7 @@ def demo() -> None:
     print(f"{'dequeue()':<13}: {queue.dequeue()}  -> {queue.raw_state()}")
 
     print("\n-- wrap-around: rear moves from index 3 back to 0 and 1 --")
+    # Reusing freed leading slots demonstrates circular wrap-around
     for value in (50, 60):
         queue.enqueue(value)
         print(f"{f'enqueue({value})':<13}: {queue.raw_state()}")
@@ -131,6 +141,7 @@ def demo() -> None:
 
 def self_check() -> None:
     """Assert-based regression checks: many wrap-arounds keep FIFO order."""
+    # Interleave dequeues and enqueues across multiple wrap-arounds to verify FIFO
     q = CircularQueue(3)
     out = []
     for v in range(1, 11):
@@ -187,6 +198,7 @@ def _display(queue: CircularQueue) -> None:
 def menu() -> None:
     """Interactive circular-queue menu; invalid input never raises."""
     options = ["Enqueue", "Dequeue", "Peek", "Display", "Quick Demo", "Exit"]
+    # Interactive menu loop catching queue overflow/underflow and EOF
     try:
         queue = CircularQueue(_ask_capacity())
         while True:
@@ -222,6 +234,7 @@ def menu() -> None:
 
 
 def main() -> None:
+    # Dispatch --demo mode or run self-check followed by interactive menu
     parser = argparse.ArgumentParser(description="Practical 1(c): Circular Queue using an Array")
     parser.add_argument("--demo", action="store_true",
                         help="run demo() and self_check() without any input")

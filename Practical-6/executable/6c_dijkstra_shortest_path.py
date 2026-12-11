@@ -45,11 +45,13 @@ class WeightedGraph:
             self.adj[v] = []
 
     def add_edge(self, u: Any, v: Any, weight: float) -> None:
+        # Dijkstra's greedy invariant fails with negative weights
         if weight < 0:
             raise ValueError(f"Negative edge weight {weight} is not allowed in Dijkstra")
         self.add_vertex(u)
         self.add_vertex(v)
         self.adj[u].append((v, weight))
+        # Mirror edge for undirected graphs, avoiding duplicate self-loop entries
         if not self.directed and u != v:
             self.adj[v].append((u, weight))
 
@@ -64,19 +66,23 @@ class WeightedGraph:
         if source not in self.adj:
             raise KeyError(f"Source vertex {source!r} not found in graph")
 
+        # Initialize tentative distances to infinity and parent pointers for path recovery
         distance: Dict[Any, float] = {v: math.inf for v in self.adj}
         parent: Dict[Any, Optional[Any]] = {v: None for v in self.adj}
         distance[source] = 0
 
+        # Monotonic tie-breaker prevents heapq from comparing vertex objects directly
         tie = 0
         pq: List[Tuple[float, int, Any]] = [(0, tie, source)]
         while pq:
             cur_dist, _, u = heapq.heappop(pq)
+            # Skip stale heap entries superseded by a shorter path already settled
             if cur_dist > distance[u]:
                 continue
             for neighbour, weight in self.adj[u]:
                 if weight < 0:
                     raise ValueError(f"Negative weight {weight} on edge ({u}, {neighbour})")
+                # Edge relaxation: check if routing through u improves distance[neighbour]
                 new_dist = cur_dist + weight
                 if new_dist < distance[neighbour]:
                     distance[neighbour] = new_dist
@@ -93,11 +99,13 @@ class WeightedGraph:
         target: Any,
     ) -> Optional[List[Any]]:
         """Reconstructs source -> target path from parent map; None if unreachable."""
+        # Reject unknown targets or non-source nodes that were never reached
         if target not in parent:
             return None
         if target != source and parent[target] is None:
             return None
 
+        # Follow parent pointers backward from target to source
         path: List[Any] = []
         cur: Optional[Any] = target
         while cur is not None:
@@ -106,6 +114,7 @@ class WeightedGraph:
                 break
             cur = parent[cur]
 
+        # Verify chain actually terminated at source, then reverse to source -> target
         if path[-1] != source:
             return None
         path.reverse()
@@ -238,6 +247,7 @@ class _EndOfInput(Exception):
 
 
 def _ask(prompt: str) -> str:
+    # Convert EOF/Ctrl+C into _EndOfInput for clean menu exit
     try:
         return input(prompt).strip()
     except (EOFError, KeyboardInterrupt):
@@ -332,6 +342,7 @@ def menu() -> None:
 
 
 def main() -> None:
+    # Parse --demo flag to support non-interactive execution
     parser = argparse.ArgumentParser(
         description="Practical 6(c): Dijkstra's Shortest Path"
     )

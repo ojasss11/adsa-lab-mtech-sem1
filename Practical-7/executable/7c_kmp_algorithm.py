@@ -23,17 +23,21 @@ def compute_lps(pattern: str) -> List[int]:
     """Builds the LPS (failure) array: lps[i] = longest proper prefix == suffix of pattern[:i+1]."""
     m = len(pattern)
     lps = [0] * m
+    # length tracks the longest matched proper prefix-suffix for pattern[:i]
     length = 0
     i = 1
 
     while i < m:
         if pattern[i] == pattern[length]:
+            # Current char extends the previous prefix-suffix match by 1
             length += 1
             lps[i] = length
             i += 1
         elif length != 0:
+            # Fallback to shorter border without advancing i (re-check pattern[i])
             length = lps[length - 1]
         else:
+            # No proper prefix matches a suffix ending at i
             lps[i] = 0
             i += 1
     return lps
@@ -43,6 +47,7 @@ def kmp_search(text: str, pattern: str) -> List[int]:
     """Returns all starting indices where pattern occurs in text."""
     n = len(text)
     m = len(pattern)
+    # Empty pattern matches at every boundary (0..n); longer pattern cannot fit
     if m == 0:
         return list(range(n + 1))
     if m > n:
@@ -50,6 +55,7 @@ def kmp_search(text: str, pattern: str) -> List[int]:
 
     lps = compute_lps(pattern)
     positions: List[int] = []
+    # i scans text strictly forward; j tracks matched prefix length in pattern
     i = 0
     j = 0
 
@@ -59,12 +65,15 @@ def kmp_search(text: str, pattern: str) -> List[int]:
             j += 1
 
         if j == m:
+            # Full match ending at i - 1; reuse lps[m-1] to catch overlapping matches
             positions.append(i - j)
             j = lps[j - 1]
         elif i < n and text[i] != pattern[j]:
             if j != 0:
+                # Shift pattern via LPS fallback without moving text pointer i backward
                 j = lps[j - 1]
             else:
+                # Mismatch at pattern start: advance text pointer i by 1
                 i += 1
 
     return positions
@@ -86,6 +95,7 @@ def highlight_matches(text: str, pattern: str, positions: List[int]) -> List[str
 
 
 def _reference_search(text: str, pattern: str) -> List[int]:
+    # Ground-truth helper using Python str.startswith for fuzz validation
     if not pattern:
         return list(range(len(text) + 1))
     return [
@@ -164,6 +174,7 @@ class _EndOfInput(Exception):
 
 
 def _ask(prompt: str, strip: bool = True) -> str:
+    # Convert EOF/Ctrl+C into _EndOfInput for clean menu exit
     try:
         value = input(prompt)
         return value.strip() if strip else value
@@ -208,6 +219,7 @@ def menu() -> None:
 
 
 def main() -> None:
+    # Parse --demo flag to support non-interactive execution
     parser = argparse.ArgumentParser(
         description="Practical 7(c): KMP String Matching"
     )

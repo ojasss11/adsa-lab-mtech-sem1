@@ -21,6 +21,7 @@ from typing import Any, List, Optional
 
 
 class BPlusTreeNode:
+    # Compact node layout: leaf flag, keys, child pointers, and leaf-chain link
     __slots__ = ("leaf", "keys", "children", "next")
 
     def __init__(self, leaf: bool = False) -> None:
@@ -34,6 +35,7 @@ class BPlusTree:
     """B+ Tree of order m (m >= 3) with linked leaf nodes and unique keys."""
 
     def __init__(self, order: int = 4) -> None:
+        # Order m >= 3 ensures each node holds at most m - 1 keys and splits cleanly
         if order < 3:
             raise ValueError("Order must be at least 3")
         self.root: BPlusTreeNode = BPlusTreeNode(True)
@@ -43,17 +45,20 @@ class BPlusTree:
     def search(self, key: Any) -> bool:
         """Returns True if key exists in a leaf node, False otherwise."""
         node = self.root
+        # Internal nodes use >= so keys equal to a separator route to its right child
         while not node.leaf:
             i = 0
             while i < len(node.keys) and key >= node.keys[i]:
                 i += 1
             node = node.children[i]
+        # All data keys reside exclusively in leaf nodes
         return key in node.keys
 
     def height(self) -> int:
         """Number of levels: 1 for a single root node (even when empty)."""
         levels = 1
         node = self.root
+        # Every leaf sits at the same depth, so descending leftmost children gives height
         while not node.leaf:
             levels += 1
             node = node.children[0]
@@ -70,18 +75,22 @@ class BPlusTree:
         new_child = BPlusTreeNode(child.leaf)
 
         if child.leaf:
+            # Leaf split copies (not moves) first key of right half up as routing separator
             mid = len(child.keys) // 2
             new_child.keys = child.keys[mid:]
             child.keys = child.keys[:mid]
+            # Splice new_child into the singly-linked leaf chain
             new_child.next = child.next
             child.next = new_child
             parent.keys.insert(index, new_child.keys[0])
             parent.children.insert(index + 1, new_child)
         else:
+            # Internal split promotes median key upward and excludes it from both halves
             mid = len(child.keys) // 2
             middle_key = child.keys[mid]
             new_child.keys = child.keys[mid + 1 :]
             child.keys = child.keys[:mid]
+            # Distribute child pointers around mid + 1
             new_child.children = child.children[mid + 1 :]
             child.children = child.children[: mid + 1]
             parent.keys.insert(index, middle_key)
@@ -89,10 +98,12 @@ class BPlusTree:
 
     def insert(self, key: Any) -> bool:
         """Inserts key; returns False if it is already present (duplicate)."""
+        # Reject duplicates up front before any structural splits occur
         if self.search(key):
             return False
 
         root = self.root
+        # Split full root pre-emptively to grow tree height by 1
         if len(root.keys) == self.order - 1:
             new_root = BPlusTreeNode(False)
             self.root = new_root
@@ -105,15 +116,19 @@ class BPlusTree:
 
     def insert_non_full(self, node: BPlusTreeNode, key: Any) -> None:
         if node.leaf:
+            # Node has capacity (< order - 1); insert and keep leaf keys sorted
             node.keys.append(key)
             node.keys.sort()
         else:
+            # Locate child index for key from right to left
             i = len(node.keys) - 1
             while i >= 0 and key < node.keys[i]:
                 i -= 1
             i += 1
+            # Pre-emptively split full child before descending
             if len(node.children[i].keys) == self.order - 1:
                 self.split_child(node, i)
+                # Use >= because B+ separators mark the lower bound of the right child
                 if key >= node.keys[i]:
                     i += 1
             self.insert_non_full(node.children[i], key)
@@ -122,6 +137,7 @@ class BPlusTree:
     def leaf_traversal(self) -> List[List[Any]]:
         """Returns the key list of every leaf node from left to right."""
         node = self.root
+        # Walk down to the leftmost leaf, then follow .next pointers sequentially
         while not node.leaf:
             node = node.children[0]
 
@@ -167,6 +183,7 @@ def _is_valid_bplus(tree: BPlusTree) -> bool:
     walked_leaves: List[BPlusTreeNode] = []
 
     def walk(node: BPlusTreeNode, depth: int, low: Any, high: Any) -> bool:
+        # Check capacity, sortedness, uniqueness, and half-open [low, high) key bounds
         if len(node.keys) > tree.order - 1 or node.keys != sorted(node.keys):
             return False
         if len(set(node.keys)) != len(node.keys):
@@ -185,6 +202,7 @@ def _is_valid_bplus(tree: BPlusTree) -> bool:
             for i, c in enumerate(node.children)
         )
 
+    # Confirm valid structure and uniform leaf depth before checking leaf links
     if not walk(tree.root, 0, None, None) or len(leaf_depths) != 1:
         return False
 
@@ -352,9 +370,11 @@ def menu() -> None:
         "Exit",
     ]
     try:
+        # Ask for tree order once before starting the menu loop
         order = _ask_order(default=4)
         tree = BPlusTree(order)
         print(f"  Initialized B+ Tree with order={order}.")
+        # Dispatch menu actions until Exit or EOF/Ctrl+C
         while True:
             print("\n------ B+ TREE MENU ------")
             for number, label in enumerate(options, start=1):
@@ -387,6 +407,7 @@ def menu() -> None:
 
 
 def main() -> None:
+    # Parse CLI flag so --demo runs non-interactively
     parser = argparse.ArgumentParser(description="Practical 4(b): B+ Tree")
     parser.add_argument(
         "--demo",

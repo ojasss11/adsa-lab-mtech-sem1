@@ -19,6 +19,7 @@ from pathlib import Path
 import tkinter as tk
 from tkinter import messagebox, simpledialog, ttk
 
+# Ensure Practical-1/ is on sys.path so implementations/ imports resolve directly
 HERE = Path(__file__).resolve().parent
 if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
@@ -55,6 +56,7 @@ BTN_FULL = "#c2410c"
 
 def parse_value(raw: str):
     """Match the CLI modules: empty is invalid, ints preferred, else string."""
+    # Strip surrounding whitespace, reject empty input, and prefer int parsing
     text = raw.strip()
     if text == "":
         return None
@@ -67,6 +69,7 @@ def parse_value(raw: str):
 @contextmanager
 def capture_prints():
     """Temporarily capture stdout from the imported ADT methods."""
+    # Redirect sys.stdout into an in-memory buffer, always restoring on exit
     buffer = StringIO()
     old = sys.stdout
     sys.stdout = buffer
@@ -80,12 +83,14 @@ class DemoWindow:
     """Shared chrome for each implementation's child window."""
 
     def __init__(self, master: tk.Tk, title: str, subtitle: str, geometry: str):
+        # Create child Toplevel window bound to the main launcher
         self.win = tk.Toplevel(master)
         self.win.title(title)
         self.win.geometry(geometry)
         self.win.configure(bg=BG)
         self.win.transient(master)
 
+        # Header title and subtitle banner
         tk.Label(
             self.win,
             text=title,
@@ -102,6 +107,7 @@ class DemoWindow:
             fg=MUTED,
         ).pack(pady=(0, 10))
 
+        # Value input bar for push / enqueue operations
         self.input_row = tk.Frame(self.win, bg=BG)
         self.input_row.pack(pady=4)
 
@@ -125,14 +131,17 @@ class DemoWindow:
         self.entry.pack(side=tk.LEFT)
         self.entry.focus()
 
+        # Two button rows: primary mutations on row 1, inspection queries on row 2
         self.btn_row1 = tk.Frame(self.win, bg=BG)
         self.btn_row1.pack(pady=(10, 4))
         self.btn_row2 = tk.Frame(self.win, bg=BG)
         self.btn_row2.pack(pady=(0, 8))
 
+        # Card container populated by subclasses with array/linked-list visuals
         self.visual_card = tk.Frame(self.win, bg=CARD, highlightbackground=CARD_BORDER, highlightthickness=1)
         self.visual_card.pack(fill=tk.X, padx=24, pady=6)
 
+        # Status feedback label
         self.status = tk.Label(
             self.win,
             text="Ready.",
@@ -143,6 +152,7 @@ class DemoWindow:
         )
         self.status.pack(pady=6)
 
+        # Embedded scrollable console displaying print() output from ADT modules
         console_frame = tk.Frame(self.win, bg=CARD, highlightbackground=CARD_BORDER, highlightthickness=1)
         console_frame.pack(fill=tk.BOTH, expand=True, padx=24, pady=(4, 16))
 
@@ -194,6 +204,7 @@ class DemoWindow:
     def append_console(self, text):
         if not text:
             return
+        # Temporarily unlock read-only Text widget to append text and auto-scroll
         self.console.config(state=tk.NORMAL)
         self.console.insert(tk.END, text)
         if not text.endswith("\n"):
@@ -203,6 +214,7 @@ class DemoWindow:
 
     def run_adt(self, fn):
         """Call an ADT method and pipe its print() output into the console."""
+        # Run ADT call inside stdout capture so CLI output mirrors into the GUI
         with capture_prints() as buf:
             result = fn()
         self.append_console(buf.getvalue())
@@ -230,6 +242,7 @@ class ArrayStackWindow(DemoWindow):
             f"LIFO · fixed capacity = {capacity} · overflow / underflow",
             "720x640",
         )
+        # Instantiate underlying ArrayStack and bind operation buttons + Enter key
         self.stack = ArrayStack(capacity)
         self.entry.bind("<Return>", lambda _e: self.do_push())
         self.make_button(self.btn_row1, "Push", self.do_push, BTN_PRIMARY)
@@ -247,6 +260,7 @@ class ArrayStackWindow(DemoWindow):
             bg=CARD,
             fg=MUTED,
         ).pack(anchor="w", padx=12, pady=(8, 0))
+        # Canvas for drawing fixed-size array cells and the TOP pointer label
         self.canvas = tk.Canvas(self.visual_card, height=90, bg=CARD, highlightthickness=0)
         self.canvas.pack(fill=tk.X, padx=8, pady=8)
         self.canvas.bind("<Configure>", lambda _e: self.refresh())
@@ -255,6 +269,7 @@ class ArrayStackWindow(DemoWindow):
         self.append_console(f"Stack created with capacity = {capacity}\n")
 
     def refresh(self):
+        # Clear canvas and compute responsive cell geometry from current width
         self.canvas.delete("all")
         n = self.stack.capacity
         w = max(self.canvas.winfo_width(), 640)
@@ -263,6 +278,7 @@ class ArrayStackWindow(DemoWindow):
         total = n * cell + (n - 1) * gap
         x0 = max(margin, (w - total) // 2)
         y1, y2 = 28, 72
+        # Draw each array slot, its index, stored value, and TOP indicator
         for i in range(n):
             x1 = x0 + i * (cell + gap)
             x2 = x1 + cell
@@ -292,6 +308,7 @@ class ArrayStackWindow(DemoWindow):
         )
 
     def do_push(self):
+        # Validate input, invoke ArrayStack.push, and alert on overflow
         value = self.read_value("enter a value to push")
         if value is None:
             return
@@ -351,6 +368,7 @@ class LinkedListStackWindow(DemoWindow):
             "LIFO · Top = head of the list · no fixed capacity",
             "720x580",
         )
+        # Instantiate LinkedListStack and bind action buttons + Enter shortcut
         self.stack = LinkedListStack()
         self.entry.bind("<Return>", lambda _e: self.do_push())
         self.make_button(self.btn_row1, "Push", self.do_push, BTN_PRIMARY)
@@ -383,6 +401,7 @@ class LinkedListStackWindow(DemoWindow):
     def chain_text(self):
         if self.stack.is_empty():
             return "Top -> None"
+        # Walk linked nodes from top to None to render visual pointer chain
         parts = ["Top"]
         current = self.stack.top
         while current is not None:
@@ -395,6 +414,7 @@ class LinkedListStackWindow(DemoWindow):
         self.chain.config(text=self.chain_text())
 
     def do_push(self):
+        # Validate input, invoke ArrayStack.push, and alert on overflow
         value = self.read_value("enter a value to push")
         if value is None:
             return
@@ -442,6 +462,7 @@ class CircularQueueWindow(DemoWindow):
             f"FIFO · capacity = {capacity} · Front & Rear wrap with modulo",
             "760x680",
         )
+        # Instantiate CircularQueue and wire queue operations + Enter key
         self.queue = CircularQueue(capacity)
         self.entry.bind("<Return>", lambda _e: self.do_enqueue())
         self.make_button(self.btn_row1, "Enqueue", self.do_enqueue, BTN_PRIMARY)
@@ -470,6 +491,7 @@ class CircularQueueWindow(DemoWindow):
         self.refresh()
 
     def refresh(self):
+        # Clear canvas and compute responsive slot dimensions for circular array
         self.canvas.delete("all")
         n = self.queue.capacity
         w = max(self.canvas.winfo_width(), 680)
@@ -478,6 +500,7 @@ class CircularQueueWindow(DemoWindow):
         total = n * cell + (n - 1) * gap
         x0 = max(margin, (w - total) // 2)
         y1, y2 = 28, 72
+        # Draw each physical slot and annotate Front / Rear / F / R pointers
         for i in range(n):
             x1 = x0 + i * (cell + gap)
             x2 = x1 + cell
@@ -506,6 +529,7 @@ class CircularQueueWindow(DemoWindow):
             elif is_rear:
                 self.canvas.create_text(cx, 88, text="Rear", fill=DANGER, font=("Segoe UI", 8, "bold"))
 
+        # Update logical FIFO sequence label and pointer/capacity summary
         elements = self.queue.get_elements()
         if not elements:
             self.fifo.config(text="Queue (front → rear): empty")
@@ -520,6 +544,7 @@ class CircularQueueWindow(DemoWindow):
         )
 
     def do_enqueue(self):
+        # Validate input, invoke CircularQueue.enqueue, and alert on overflow
         value = self.read_value("enter a value to enqueue")
         if value is None:
             return
@@ -579,6 +604,7 @@ class LinkedListQueueWindow(DemoWindow):
             "FIFO · Front = head · Rear = tail · no fixed capacity",
             "720x580",
         )
+        # Instantiate LinkedListQueue and bind operation buttons + Enter shortcut
         self.queue = LinkedListQueue()
         self.entry.bind("<Return>", lambda _e: self.do_enqueue())
         self.make_button(self.btn_row1, "Enqueue", self.do_enqueue, BTN_PRIMARY)
@@ -611,6 +637,7 @@ class LinkedListQueueWindow(DemoWindow):
     def chain_text(self):
         if self.queue.is_empty():
             return "Front -> None"
+        # Walk nodes from front to None, tagging the active rear node
         parts = ["Front"]
         current = self.queue.front
         while current is not None:
@@ -687,6 +714,7 @@ class Practical1Launcher:
         self._build()
 
     def _build(self):
+        # Build launcher header, ADT radio-button cards, and Open demo button
         tk.Label(
             self.root,
             text="Practical 1 – Stacks & Queues",
@@ -705,6 +733,7 @@ class Practical1Launcher:
             justify=tk.CENTER,
         ).pack(pady=(0, 16))
 
+        # Render one selectable card per ADT option
         for title, hint, key in self.OPTIONS:
             card = tk.Frame(self.root, bg=CARD, highlightbackground=CARD_BORDER, highlightthickness=1)
             card.pack(fill=tk.X, padx=36, pady=5)
@@ -750,6 +779,7 @@ class Practical1Launcher:
         ).pack(pady=(4, 12))
 
     def _ask_capacity(self, title, prompt):
+        # Prompt for positive capacity capped at 20 so canvas slots remain readable
         while True:
             value = simpledialog.askinteger(
                 title,
@@ -765,6 +795,7 @@ class Practical1Launcher:
                 return value
 
     def open_selected(self):
+        # Open the chosen demo window, prompting capacity for array-backed ADTs
         key = self._choice.get()
         if key == "array":
             cap = self._ask_capacity(
@@ -789,6 +820,7 @@ class Practical1Launcher:
 
 
 def main():
+    # Initialize Tk root window and enter main GUI event loop
     root = tk.Tk()
     Practical1Launcher(root)
     root.mainloop()

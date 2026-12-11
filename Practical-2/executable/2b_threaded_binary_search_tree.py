@@ -24,6 +24,7 @@ from typing import Any, Iterator, List, Optional
 
 
 class ThreadedNode:
+    # __slots__ avoids per-instance __dict__ overhead while storing child links and right_thread flag.
     __slots__ = ("key", "left", "right", "right_thread")
 
     def __init__(self, key: Any) -> None:
@@ -51,12 +52,14 @@ class ThreadedBST:
     def insert(self, key: Any) -> bool:
         """Inserts key iteratively; returns False if it is a duplicate."""
         node = ThreadedNode(key)
+        # Empty tree: root has no successor yet, so right=None and right_thread=False.
         if self.root is None:
             self.root = node
             self._size = 1
             return True
 
         current = self.root
+        # Walk down until we locate an empty child slot (or a right thread acting as empty right child).
         while True:
             if key < current.key:
                 if current.left is None:
@@ -67,6 +70,7 @@ class ThreadedBST:
                     break
                 current = current.left
             elif key > current.key:
+                # Treat right_thread=True as an absent right child so we never descend along a thread.
                 if current.right is None or current.right_thread:
                     # New right leaf inherits the parent's thread
                     node.right = current.right
@@ -76,12 +80,14 @@ class ThreadedBST:
                     break
                 current = current.right
             else:
+                # Duplicate key found; reject without modifying the tree.
                 return False
 
         self._size += 1
         return True
 
     def search(self, key: Any) -> bool:
+        # Iterative BST search; stop immediately if we would need to follow a right thread.
         current = self.root
         while current is not None:
             if key == current.key:
@@ -96,6 +102,7 @@ class ThreadedBST:
 
     @staticmethod
     def _leftmost(node: Optional[ThreadedNode]) -> Optional[ThreadedNode]:
+        # Descend left pointers to find the smallest key in this subtree.
         if node is None:
             return None
         while node.left is not None:
@@ -104,12 +111,14 @@ class ThreadedBST:
 
     def successor(self, node: ThreadedNode) -> Optional[ThreadedNode]:
         """Inorder successor in O(1) via a thread, else leftmost of right subtree."""
+        # Thread gives direct O(1) jump; real right child requires finding its leftmost descendant.
         if node.right_thread:
             return node.right
         return self._leftmost(node.right)
 
     def __iter__(self) -> Iterator[Any]:
         """Stackless, non-recursive inorder traversal."""
+        # Start at the minimum node, then advance via successor() using O(1) extra space.
         current = self._leftmost(self.root)
         while current is not None:
             yield current.key
@@ -120,6 +129,7 @@ class ThreadedBST:
 
     def threads(self) -> List[tuple]:
         """(node, successor) pairs for every right pointer that is a thread."""
+        # Walk in inorder and record every node whose right link is flagged as a thread.
         pairs = []
         current = self._leftmost(self.root)
         while current is not None:
@@ -135,17 +145,21 @@ class ThreadedBST:
         current = self.root
         while current is not None:
             out.append(current.key)
+            # Visit left child immediately when available (Root -> Left).
             if current.left is not None:
                 current = current.left
                 continue
+            # Otherwise climb right threads back to an ancestor with a real right subtree.
             while current is not None and current.right_thread:
                 current = current.right
+            # Step into that ancestor's real right child (or None after the rightmost node).
             current = current.right if current is not None else None
         return out
 
     def postorder(self) -> List[Any]:
         out: List[Any] = []
 
+        # Recurse over real child edges only (skip right when right_thread is True).
         def walk(node: Optional[ThreadedNode]) -> None:
             if node is None:
                 return
@@ -159,6 +173,7 @@ class ThreadedBST:
 
     def delete(self, key: Any) -> bool:
         """Deletes key while keeping every right thread correct; False if absent."""
+        # Locate target node and its parent without descending along threads.
         parent, node = None, self.root
         while node is not None and node.key != key:
             parent = node
@@ -171,6 +186,7 @@ class ThreadedBST:
         if node is None:
             return False
 
+        # A real right child exists only when right is non-None and not a thread.
         has_real_right = node.right is not None and not node.right_thread
         if node.left is not None and has_real_right:
             # Two children: copy the inorder successor (leftmost of the right
@@ -190,6 +206,7 @@ class ThreadedBST:
             pred.right_thread = node.right_thread
             self._replace_child(parent, node, node.left)
         else:
+            # Leaf or right-child-only node: no left subtree can thread into node.
             self._unlink_without_left(parent, node)
 
         self._size -= 1
@@ -198,10 +215,13 @@ class ThreadedBST:
     def _unlink_without_left(self, parent: Optional[ThreadedNode],
                              node: ThreadedNode) -> None:
         """Removes a node with no left child (nothing threads to such a node)."""
+        # Case A: node has a real right child -> promote it into node's slot.
         if node.right is not None and not node.right_thread:
             self._replace_child(parent, node, node.right)
+        # Case B: node is a leaf and is the root -> tree becomes empty.
         elif parent is None:
             self.root = None
+        # Case C: node is a left leaf -> parent's left child simply becomes None.
         elif parent.left is node:
             parent.left = None
         else:
@@ -211,6 +231,7 @@ class ThreadedBST:
 
     def _replace_child(self, parent: Optional[ThreadedNode], old: ThreadedNode,
                        new: ThreadedNode) -> None:
+        # Re-link parent (or root) from old child to new child.
         if parent is None:
             self.root = new
         elif parent.left is old:
@@ -222,6 +243,7 @@ class ThreadedBST:
         """Sideways drawing over real child links; threads shown as '~> successor'."""
         lines: List[str] = []
 
+        # Reverse inorder over real links so right subtree renders on top and left on bottom.
         def walk(node: Optional[ThreadedNode], depth: int) -> None:
             if node is None:
                 return
@@ -289,6 +311,7 @@ def _threads_valid(tree: ThreadedBST) -> bool:
     successor_of = dict(zip(keys, keys[1:]))
     nodes = []
 
+    # Collect all reachable nodes via real child edges only.
     def collect(node: Optional[ThreadedNode]) -> None:
         if node is not None:
             nodes.append(node)
@@ -299,6 +322,7 @@ def _threads_valid(tree: ThreadedBST) -> bool:
     collect(tree.root)
     if len(nodes) != len(tree) or keys != sorted(keys):
         return False
+    # Verify every thread points to the exact next key in sorted order.
     for node in nodes:
         if node.right_thread:
             if node.right is None or successor_of.get(node.key) != node.right.key:
@@ -420,6 +444,7 @@ class _EndOfInput(Exception):
 
 
 def _ask(prompt: str) -> str:
+    # Convert EOF/Ctrl+C into _EndOfInput so the interactive loop exits cleanly.
     try:
         return input(prompt).strip()
     except (EOFError, KeyboardInterrupt):
@@ -428,6 +453,7 @@ def _ask(prompt: str) -> str:
 
 def _ask_keys(prompt: str) -> Optional[List[int]]:
     """Reads one or more integers separated by spaces/commas; None if invalid."""
+    # Split space- or comma-separated integers from a single prompt line.
     tokens = _ask(prompt).replace(",", " ").split()
     if not tokens:
         print("  No value entered.")
@@ -440,6 +466,7 @@ def _ask_keys(prompt: str) -> Optional[List[int]]:
 
 
 def _display(tree: ThreadedBST) -> None:
+    # Show node count, active thread pairs, and rotated tree diagram.
     if tree.is_empty():
         print("  Tree is empty")
         return
@@ -456,11 +483,13 @@ def menu() -> None:
                "Postorder", "Display", "Quick Demo", "Exit"]
     tree = ThreadedBST()
     try:
+        # Repeat menu prompt until Exit or input termination.
         while True:
             print("\n------ RIGHT-THREADED BST MENU ------")
             for number, label in enumerate(options, start=1):
                 print(f"  {number}. {label}")
             choice = _ask(f"Enter choice (1-{len(options)}): ")
+            # Dispatch user selection to the corresponding threaded-BST operation.
             if choice == "1":
                 keys = _ask_keys("Key(s) to insert: ")
                 for key in keys or []:
@@ -495,6 +524,7 @@ def menu() -> None:
 
 
 def main() -> None:
+    # Run non-interactive demo + tests with --demo, or self_check followed by menu by default.
     parser = argparse.ArgumentParser(description="Practical 2(b): Right-Threaded BST")
     parser.add_argument("--demo", action="store_true",
                         help="run demo() and self_check() without any input")

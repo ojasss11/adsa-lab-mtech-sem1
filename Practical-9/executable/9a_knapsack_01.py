@@ -25,6 +25,7 @@ def knapsack_01(
     capacity: int,
 ) -> Tuple[int, List[int], List[List[int]]]:
     """Returns (max_profit, selected_item_indices, dp_table)."""
+    # Validate input lengths and non-negativity constraints
     if len(weights) != len(profits):
         raise ValueError("weights and profits must have the same length")
     if capacity < 0:
@@ -35,8 +36,10 @@ def knapsack_01(
         raise ValueError("item profits cannot be negative")
 
     n = len(weights)
+    # dp[i][w] = max profit using first i items within capacity w (row 0 / col 0 stay 0)
     dp: List[List[int]] = [[0] * (capacity + 1) for _ in range(n + 1)]
 
+    # Bottom-up transition: choose max of taking item i-1 or skipping it
     for i in range(1, n + 1):
         wi = weights[i - 1]
         pi = profits[i - 1]
@@ -50,6 +53,7 @@ def knapsack_01(
     selected: List[int] = []
     w = capacity
     for i in range(n, 0, -1):
+        # Value change from row i-1 proves item i-1 was included at capacity w
         if dp[i][w] != dp[i - 1][w]:
             selected.append(i - 1)
             w -= weights[i - 1]
@@ -91,6 +95,7 @@ def _brute_force_knapsack(
     capacity: int,
     idx: int = 0,
 ) -> int:
+    # Exhaustive include/exclude recursion used as a reference oracle in self_check
     if idx == len(weights):
         return 0
     best = _brute_force_knapsack(weights, profits, capacity, idx + 1)

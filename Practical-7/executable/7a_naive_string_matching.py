@@ -29,6 +29,7 @@ def naive_search_with_stats(text: str, pattern: str) -> Tuple[List[int], int]:
     """Returns (match_positions, character_comparisons)."""
     n = len(text)
     m = len(pattern)
+    # Empty pattern matches at every boundary (0..n); longer pattern cannot fit
     if m == 0:
         return list(range(n + 1)), 0
     if m > n:
@@ -36,13 +37,17 @@ def naive_search_with_stats(text: str, pattern: str) -> Tuple[List[int], int]:
 
     positions: List[int] = []
     comparisons = 0
+    # Slide window start i across every valid alignment [0 .. n - m]
     for i in range(n - m + 1):
         j = 0
+        # Compare pattern[0..m-1] left-to-right against text[i..i+m-1]
         while j < m:
             comparisons += 1
+            # Abort early on first mismatch and shift window by 1
             if text[i + j] != pattern[j]:
                 break
             j += 1
+        # All m characters matched without breaking
         if j == m:
             positions.append(i)
     return positions, comparisons
@@ -54,6 +59,7 @@ def highlight_matches(text: str, pattern: str, positions: List[int]) -> List[str
         return [f"  Text   : {text!r}", f"  Matches: {positions}"]
     marks = [" "] * len(text)
     width = max(len(pattern), 1)
+    # Mark every character index covered by any matched span
     for pos in positions:
         for k in range(pos, min(pos + width, len(text))):
             marks[k] = "^"
@@ -64,6 +70,7 @@ def highlight_matches(text: str, pattern: str, positions: List[int]) -> List[str
 
 
 def _reference_search(text: str, pattern: str) -> List[int]:
+    # Ground-truth helper using Python str.startswith for fuzz validation
     if not pattern:
         return list(range(len(text) + 1))
     return [
@@ -132,6 +139,7 @@ class _EndOfInput(Exception):
 
 
 def _ask(prompt: str, strip: bool = True) -> str:
+    # Convert EOF/Ctrl+C into _EndOfInput for clean menu exit
     try:
         value = input(prompt)
         return value.strip() if strip else value
@@ -174,6 +182,7 @@ def menu() -> None:
 
 
 def main() -> None:
+    # Parse --demo flag to support non-interactive execution
     parser = argparse.ArgumentParser(
         description="Practical 7(a): Naive String Matching"
     )

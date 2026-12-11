@@ -43,6 +43,7 @@ def build_huffman_tree(text: str) -> Optional[HuffmanNode]:
     if not text:
         return None
 
+    # Seed min-heap with leaf nodes; tie-breaker prevents comparing HuffmanNode instances
     frequency = Counter(text)
     heap = []
     tie = 0
@@ -50,6 +51,7 @@ def build_huffman_tree(text: str) -> Optional[HuffmanNode]:
         heapq.heappush(heap, (freq, tie, HuffmanNode(freq=freq, char=char)))
         tie += 1
 
+    # Greedily merge the two lowest-frequency subtrees until one root remains
     while len(heap) > 1:
         f1, _, left = heapq.heappop(heap)
         f2, _, right = heapq.heappop(heap)
@@ -68,6 +70,7 @@ def huffman_codes(text: str) -> Dict[str, str]:
 
     codes: Dict[str, str] = {}
 
+    # Traverse tree: '0' for left edge, '1' for right edge; single-char tree gets "0"
     def walk(node: HuffmanNode, prefix: str) -> None:
         if node.char is not None:
             codes[node.char] = prefix or "0"
@@ -85,6 +88,7 @@ def encode(text: str, codes: Optional[Dict[str, str]] = None) -> Tuple[str, Dict
     if not text:
         return "", {}
     table = codes if codes is not None else huffman_codes(text)
+    # Ensure every symbol in text has a defined codeword before concatenating bits
     for ch in text:
         if ch not in table:
             raise ValueError(f"Character {ch!r} missing from Huffman code table")
@@ -98,6 +102,7 @@ def decode(encoded: str, codes: Dict[str, str]) -> str:
     if not codes:
         raise ValueError("Cannot decode non-empty bitstream with empty code table")
 
+    # Invert code table so prefix-free bit chunks resolve uniquely as they complete
     reverse = {code: ch for ch, code in codes.items()}
     out = []
     buf = []
@@ -110,6 +115,7 @@ def decode(encoded: str, codes: Dict[str, str]) -> str:
             out.append(reverse[key])
             buf.clear()
 
+    # Unmatched trailing bits indicate a truncated or malformed bitstream
     if buf:
         raise ValueError("Invalid or truncated Huffman bitstream")
     return "".join(out)
